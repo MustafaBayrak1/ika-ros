@@ -1,0 +1,10 @@
+[INFO] [1795805599.646264516] [sekil_surucu]: Bolum 1/9: düz git, v = 0.15 m/s, w = 0.00 rad/s, sure = 6.7 s, sol teker = 0.150 m/s, sag teker = 0.150 m/s
+[INFO] [1795805606.472935079] [sekil_surucu]: Bolum 2/9: yerinde 90 derece sola dön, v = 0.00 m/s, w = 0.38 rad/s, sure = 3.1 s, sol teker = -0.032 m/s, sag teker = 0.032 m/s
+[INFO] [1795805609.773688419] [sekil_surucu]: Bolum 3/9: düz git, v = 0.15 m/s, w = 0.00 rad/s, sure = 6.7 s, sol teker = 0.150 m/s, sag teker = 0.150 m/s
+[INFO] [1795805616.573747732] [sekil_surucu]: Bolum 4/9: yerinde 90 derece sola dön, v = 0.00 m/s, w = 0.38 rad/s, sure = 3.1 s, sol teker = -0.032 m/s, sag teker = 0.032 m/s
+[INFO] [1795805619.874871614] [sekil_surucu]: Bolum 5/9: düz git, v = 0.15 m/s, w = 0.00 rad/s, sure = 6.7 s, sol teker = 0.150 m/s, sag teker = 0.150 m/s
+[INFO] [1795805626.674680057] [sekil_surucu]: Bolum 6/9: yerinde 90 derece sola dön, v = 0.00 m/s, w = 0.38 rad/s, sure = 3.1 s, sol teker = -0.032 m/s, sag teker = 0.032 m/s
+[INFO] [1795805629.974803681] [sekil_surucu]: Bolum 7/9: düz git, v = 0.15 m/s, w = 0.00 rad/s, sure = 6.7 s, sol teker = 0.150 m/s, sag teker = 0.150 m/s
+[INFO] [1795805636.774363422] [sekil_surucu]: Bolum 8/9: yerinde 90 derece sola dön, v = 0.00 m/s, w = 0.38 rad/s, sure = 3.1 s, sol teker = -0.032 m/s, sag teker = 0.032 m/s
+[INFO] [1795805640.074439105] [sekil_surucu]: Bolum 9/9: dur, v = 0.00 m/s, w = 0.00 rad/s, sure = 1.0 s, sol teker = 0.000 m/s, sag teker = 0.000 m/s
+[INFO] [1795805641.074813631] [sekil_surucu]: Sekil tamamlandi. Ctrl+C ile kapatabilirsiniz.

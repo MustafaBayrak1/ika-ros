@@ -1,0 +1,12 @@
+digraph G {
+"odom" -> "base_link"[label="20 Hz"];
+"map" -> "odom"[label="8 Hz"];
+"base_link" -> "base_footprint"[label="sabit"];
+"base_link" -> "caster_link"[label="sabit"];
+"base_link" -> "chassis_link"[label="sabit"];
+"base_link" -> "imu_link"[label="sabit"];
+"base_link" -> "lidar_link"[label="sabit"];
+"base_link" -> "line_sensor_link"[label="sabit"];
+"base_link" -> "left_wheel_link"[label="17 Hz"];
+"base_link" -> "right_wheel_link"[label="17 Hz"];
+}

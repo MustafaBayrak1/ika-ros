@@ -1,0 +1,4 @@
+[INFO] [1795805812.897861532] [sekil_surucu]: Bolum 1/3: sola daire, v = 0.15 m/s, w = 0.30 rad/s, sure = 16.8 s, sol teker = 0.124 m/s, sag teker = 0.176 m/s
+[INFO] [1795805829.823792455] [sekil_surucu]: Bolum 2/3: sağa daire, v = 0.15 m/s, w = -0.30 rad/s, sure = 16.8 s, sol teker = 0.176 m/s, sag teker = 0.124 m/s
+[INFO] [1795805846.726273541] [sekil_surucu]: Bolum 3/3: dur, v = 0.00 m/s, w = 0.00 rad/s, sure = 1.0 s, sol teker = 0.000 m/s, sag teker = 0.000 m/s
+[INFO] [1795805847.726112727] [sekil_surucu]: Sekil tamamlandi. Ctrl+C ile kapatabilirsiniz.

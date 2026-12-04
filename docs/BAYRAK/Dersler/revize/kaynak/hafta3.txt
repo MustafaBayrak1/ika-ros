@@ -1,0 +1,708 @@
+@kicker T3 Vakfı · Deneyap Teknoloji Atölyeleri · Deneyap Uzman
+@title 3. HAFTA: Diferansiyel Sürüşlü Robotun Hareketi
+
+@subtitle mobil robot · tekerlek hızları · doğrusal ve açısal hız · dönüş yarıçapı · ters kinematik · hız planı
+
+@toc
+
+##! Ön Bilgi
+
+- Öğrenciler 1. haftada Twist mesajındaki `linear.x` (m/s) ve `angular.z` (rad/s) alanlarını, `/cmd_vel/teleop` topic'ini ve `mode_manager_node` düğümünün 0,5 saniyelik zaman aşımı kuralını öğrenmiştir.
+- Öğrenciler 2. haftada robotun pozunu (x, y, θ), robot çerçevesini (+x ileri, +y sol) ve açıların radyan karşılıklarını öğrenmiş; `poz_izleyici` düğümünü yazmıştır.
+- Öğrenciler `gz model -m ugv -p` komutuyla robotun Gazebo'daki gerçek pozunu okuyabilir.
+- Öğrenciler oran, ortalama ve çemberin çevresi (2πr) kavramlarını matematik dersinden bilir.
+
+## Haftanın Kazanımları
+
+- Öğrenciler mobil robot kavramını açıklar ve tekerlekli mobil robot türlerini örneklerle karşılaştırır.
+- Öğrenciler diferansiyel sürüşlü robotun yapısını; tekerlekleri, sarhoş tekeri, tekerlek yarıçapı r'yi ve tekerlekler arası mesafe L'yi gösterir.
+- Öğrenciler tekerleğin açısal hızı ile çevresel hızı arasındaki u = r·ω ilişkisini açıklar ve hesaplar.
+- Öğrenciler sağ ve sol tekerlek hızlarından robotun doğrusal hızını v ve açısal hızını ω hesaplar; tekerlekler aynı hızda, farklı hızlarda ya da zıt yönlerde döndüğünde robotun hareketini öngörür.
+- Öğrenciler dönüş yarıçapını R = v/ω ile hesaplar; r ve L'nin harekete etkisini açıklar.
+- Öğrenciler istenen v ve ω için gereken tekerlek hızlarını bulur ve bu hesabın robotun kendi yazılımında nasıl yapıldığını inceler.
+- Öğrenciler ROS 2'de doğrusal ve açısal hız komutlarıyla robotu belirli bir süre hareket ettirir ve güvenli hız sınırlarını açıklar.
+- Öğrenciler düz, kare, daire ve sekiz hareketleri için bir hız planı tasarlar; planı uygulayan Python düğümünü yazar, ilk testin ölçümüne göre tek bir değişkeni düzelterek ikinci testi yapar.
+
+## Haftanın Amacı
+
+1. haftada robotu `linear.x` ve `angular.z` değerleriyle sürdünüz; 2. haftada robotun nerede olduğunu ve hangi yöne baktığını sayılarla ifade ettiniz. Bu haftanın amacı, bu iki bilgiyi birleştiren köprüyü kurmaktır: Robota verilen bir hız komutu iki tekerleğin hızına nasıl dönüşür ve tekerleklerin hızları robotun izleyeceği yolu nasıl belirler? Öğrenciler önce mobil robotları ve tekerlekli robot türlerini tanır, sonra diferansiyel sürüşün geometrisini ve tekerlek hızları ile robot hızı arasındaki bağıntıları öğrenir. Bu bağıntıları simülasyonda robotun tekerleklerinin dönüş hızlarını okuyarak doğrular ve robotun kendi yazılımında aynı hesabın yapıldığını görür. Bölüm, robota düz, kare, daire ve sekiz çizdiren bir Python düğümünün yazılması, ilk testte model ile ölçüm arasındaki farkın bulunması ve bir değişken düzeltilerek ikinci testin yapılmasıyla tamamlanır. Bu haftanın bağıntıları 4. haftada enkoder verisinden konum tahmin etmenin, 5. haftada çizgi izlerken tekerlek hızlarını ayarlamanın temelidir.
+
+@label Uygulama: Robota düz, kare, daire ve sekiz biçiminde hareket yaptırma; önce hız planını hesaplayıp simülasyonda deneme, ölçüme göre planı düzeltme ve gerçek robotta tekrarlama.
+
+## Kullanılacak Malzemeler
+
+@table Tablo #malzeme — Bir grup için gerekli malzemeler | 4300,1100,4300
+| Malzeme | Adet | Açıklama |
+| Bilgisayar (ugv-ros geliştirme ortamı ve `deneyap_ugv` paketi) | 1 | Simülasyon, hesaplar ve kod yazma |
+| UGV robotu (T3 Gemstone O1 tabanlı) | 1 | Gerçek robotta hareket denemesi |
+| Robotu tekerlekleri havada kalacak biçimde tutan destek | 1 | İlk motor denemelerinin güvenle yapılması |
+| Kumpas ya da cetvel | 1 | Tekerlek çapını ve tekerlekler arası mesafeyi ölçme |
+| Şerit metre, açıölçer ve kâğıt bant | 1 takım | Zemine başlangıç işareti koyma ve ölçüm |
+| Hesap makinesi ve proje defteri | 1 | Hız planı hesapları ve ölçüm kayıtları |
+@endtable
+
+::: egitmen
+Ders öncesinde zeminde en az 2 m × 2 m'lik engelsiz bir alan ayırın ve başlangıç noktasını bantla işaretleyin. Gerçek robotla ilk deneme mutlaka robot bir desteğe konup tekerlekleri havada bırakılarak yapılmalıdır. Simülasyonda robot dönüşlerde, kinematik modelin öngördüğünden belirgin biçimde fazla döner; ugv-ros simülasyonunda yerinde dönüşlerde yaklaşık %30, yay hareketlerinde yaklaşık %25 fark ölçülmüştür. Bu fark 2.3 ve 2.4'teki ölçme ve düzeltme etkinliğinin parçasıdır; öğrencilerin farkı kendilerinin bulmasına fırsat verin. Ön yoklama olarak öğrencilere çapı 8,5 cm olan bir tekerleğin bir turda ne kadar yol aldığını sorun.
+:::
+
+## 1. GÖZLE VE UYGULA
+
+@sure Önerilen süre: 150 dk. Önce mobil robotlar ve diferansiyel sürüşün geometrisi incelenir, tekerlek hızları ile robot hızı arasındaki bağıntılar kurulur; ardından bu bağıntılar simülasyonda robotun tekerlek hızları okunarak doğrulanır.
+
+### 1.1. Gözle: Mobil Robot Nedir?
+
+Fabrikalardaki robot kolları yerlerine sabitlenmiştir; parçaları hep aynı noktada tutar, boyar ya da kaynak yapar. Evlerdeki robot süpürgeler, depolarda rafları taşıyan robotlar, hastanelerde ilaç dağıtan robotlar ya da Mars'ta dolaşan gezginler ise bulundukları yerden başka bir yere kendi kendilerine gidebilir. Bulunduğu ortamda yer değiştirebilen robotlara **mobil robot** denir.
+
+Bir mobil robotun dört temel parçası vardır: robotu hareket ettiren **hareket sistemi** (tekerlekler, paletler ya da bacaklar), çevreyi ve robotun kendi hareketini ölçen **sensörler**, kararları veren bir **bilgisayar** ve bunların hepsini besleyen bir **güç kaynağı**. 1. ve 2. haftalarda UGV robotunun sensörlerini, bilgisayarındaki ROS 2 yazılımını ve konumunu ifade etmeyi öğrendiniz. Bu hafta robotun hareket sistemine odaklanacaksınız. Eğitmen bölümü şu sorularla başlatır:
+
+- Günlük hayatta gördüğünüz mobil robotlar hangileridir? Hangileri tekerlekli, hangileri değildir?
+- Bir arabanın direksiyonu vardır; bir robot süpürgenin direksiyonu var mıdır? Robot süpürge nasıl döner?
+- Bir robotun yerinde dönebilmesi hangi işlerde faydalıdır?
+
+### 1.2. Gözle: Tekerlekli Mobil Robot Türleri
+
+Tekerlekli robotlar, tekerleklerin yerleşimine ve robotun nasıl yön değiştirdiğine göre gruplanır. Şekil #turler ve Tablo #turtablo en yaygın dört türü karşılaştırmaktadır.
+
+@fig sekiller/h3/robot_turleri.png | Şekil #turler — Tekerlekli mobil robot türleri (üstten görünüş) | 6.3
+
+@table Tablo #turtablo — Tekerlekli mobil robot türlerinin karşılaştırılması | 2000,3000,1600,3100
+| Tür | Nasıl yön değiştirir? | Yerinde döner mi? | Örnek |
+| Diferansiyel sürüş | Sağ ve sol tekerlek farklı hızlarda döner | Evet | Robot süpürge, UGV robotu |
+| Araba tipi (Ackermann) | Ön tekerlekler direksiyonla döndürülür | Hayır | Otomobil, otonom araçlar |
+| Paletli | Sağ ve sol palet farklı hızlarda döner; palet zeminde kayar | Evet | İş makineleri, arama-kurtarma robotları |
+| Çok yönlü (mecanum, omni) | Özel tekerlekler her yöne itme sağlar | Evet; yana da gider | Depo robotları, yarışma robotları |
+@endtable
+
+UGV robotu diferansiyel sürüşlüdür. Bu tür, yapısının basit olması, yalnızca iki motorla sürülebilmesi ve yerinde dönebilmesi nedeniyle eğitim ve araştırma robotlarında en sık kullanılan türdür. Bu haftanın bütün bağıntıları diferansiyel sürüş için geçerlidir.
+
+### 1.3. Gözle: Diferansiyel Sürüşlü Robotun Yapısı
+
+Diferansiyel sürüşlü bir robotta iki **sürüş tekerleği** aynı eksen üzerindedir ve her biri kendi motoruyla, birbirinden bağımsız olarak sürülür. UGV robotunda bu iş için enkoderli iki DC motor ve bir L298N motor sürücü kullanılır. Gövdenin devrilmemesi için bir ya da iki **sarhoş teker** (destek tekeri) bulunur; sarhoş teker serbestçe döner ve robotu sürmez. Sağ ve sol, robotun önüne bakılarak adlandırılır.
+
+@fig sekiller/h3/eski/sekil_1.png | Şekil #geometri — Diferansiyel sürüşlü robotun temel geometrisi | 4.8
+
+@table Tablo #bilesen — Diferansiyel sürüşün bileşenleri ve UGV robotundaki değerleri | 2600,4300,2800
+| Bileşen | Anlamı | UGV robotunda |
+| Tekerlek yarıçapı r | Tekerleğin merkezinden zemine değdiği yere uzaklık | 0,0425 m (85 mm çaplı tekerlek) |
+| Tekerlekler arası mesafe L | Sol ve sağ tekerleğin orta çizgileri arasındaki mesafe; lastiklerin dış kenarları arası değildir | 0,17 m |
+| Referans noktası | İki sürüş tekerleğinin tam ortası; 2. haftadaki `base_link` | Aks orta noktası |
+| Sarhoş teker | Gövdeyi dengeler, sürüşe katılmaz | Önde bir adet |
+@endtable
+
+Tablodaki r ve L değerleri robotun `robot.yaml` dosyasından alınmıştır. Dosyada bu değerlerin her robotta ölçülmesi gerektiği de yazar: Lastik yük altında biraz ezildiği için etkin yarıçap biraz küçülebilir; L de montaja göre değişebilir. 2.5'te kendi robotunuzun değerlerini ölçeceksiniz.
+
+Bu hafta kullanılacak model, hareketi kuvvet ve kütleyle değil, yalnızca geometriyle açıklayan bir **kinematik modeldir**. Model şu varsayımları yapar: Robot düz bir zeminde hareket eder; iki tekerleğin yarıçapı eşittir; tekerlekler kaymadan yuvarlanır; gövde bükülmez; hızlanma ve yavaşlama süreleri ihmal edilir. Gerçek robotta bu varsayımların hiçbiri tam olarak doğru değildir. Bu yüzden modelin tahmini ile ölçülen hareket arasında küçük farklar beklenir; bu farkları bulup açıklamak bu haftanın önemli bir parçasıdır.
+
+### 1.4. Gözle: Sağ ve Sol Tekerleğin Görevleri — Aynı Hız, Farklı Hız, Zıt Yön
+
+Diferansiyel sürüşlü robotun direksiyonu yoktur; yönünü tekerleklerin hız farkıyla değiştirir. Eğitmen bu bölümde öğrencilerden aşağıdaki durumlarda robotun nasıl hareket edeceğini önce tahmin etmelerini, sonra Şekil #durumlar ile karşılaştırmalarını ister. Tahminler 1.11'de simülasyonda da sınanacaktır.
+
+@fig sekiller/h3/eski/sekil_3.png | Şekil #durumlar — Temel tekerlek hızı durumları | 4.6
+
+@table Tablo #durumtablo — Tekerlek hızlarına göre robotun hareketi | 3200,3400,3100
+| Tekerlek hızları | Beklenen hareket | Gövde hızları |
+| u_R = u_L > 0 | Düz ileri | v > 0, ω = 0 |
+| u_R = u_L < 0 | Düz geri | v < 0, ω = 0 |
+| u_R > u_L | Gövde saat yönünün tersine (sola) döner | ω > 0 |
+| u_L > u_R | Gövde saat yönünde (sağa) döner | ω < 0 |
+| u_R = −u_L ≠ 0 | Yerinde dönüş | v = 0, ω ≠ 0 |
+| u_R = u_L = 0 | Durma | v = 0, ω = 0 |
+@endtable
+
+İki tekerlek de ileri giderken sağ tekerlek daha hızlıysa, aynı sürede daha uzun yol alır ve robotun önü sola döner; bu yüzden "sola dönmek için sağ tekerlek hızlanır". Tekerlekler aynı hızda ama zıt yönlerde dönerse robotun referans noktası yerinden kıpırdamaz, yalnızca yönelimi değişir. Tek tekerlek dönüp diğeri durursa robot, duran tekerleğin çevresinde döner.
+
+::: hata
+"Sağ tekerlek hızlıysa robot sağa döner" düşüncesi sık yapılan bir hatadır. İleri giderken hızlı olan tekerlek dönüşün dış tarafında kalır; sağ tekerlek hızlıysa robot sola döner. Geri giderken bu kurala güvenmek yerine hızların işaretleriyle hesap yapın.
+:::
+
+### 1.5. Gözle: Tekerlek Dönüşünden Doğrusal Hıza (u = r·ω)
+
+Yarıçapı r olan bir tekerlek bir tam tur döndüğünde, kaymadan yuvarlanıyorsa çevresi kadar, yani 2πr kadar yol alır. Tekerleğin dönüş hızı **açısal hız** ω (omega) ile, saniyede kaç radyan döndüğü olarak ölçülür; birimi rad/s'dir. Tekerleğin zemin üzerindeki ilerleme hızına **çevresel hız** u denir ve şu bağıntıyla bulunur: **u = r · ω**. Sol ve sağ tekerlek için bu bağıntı u_L = r · ω_L ve u_R = r · ω_R olarak yazılır.
+
+@label Örnek 1: Yarıçapı 0,05 m olan bir tekerlek 4 rad/s hızla dönüyorsa çevresel hızı u = 0,05 × 4 = 0,20 m/s'dir. Bu hız 3 saniye sürerse tekerlek 0,60 m yol alır.
+
+@label Örnek 2: UGV robotunun tekerleğinin yarıçapı 0,0425 m'dir. Robotun 0,2 m/s hızla düz gitmesi için her tekerleğin ω = u / r = 0,2 / 0,0425 ≈ 4,71 rad/s hızla dönmesi gerekir. 1.11'de bu değeri simülasyonda kendiniz okuyacaksınız.
+
+Bir tam tur 2π ≈ 6,28 radyandır; dakikada 60 tur (60 dev/dak) dönen bir tekerlek saniyede 1 tur, yani yaklaşık 6,28 rad/s döner.
+
+::: hata
+Tur sayısını doğrudan rad/s yerine yazmak ve santimetre ile metreyi karıştırmak sık yapılan hatalardır. Saniyede 2 tur dönen bir tekerleğin açısal hızı 2 değil, 2 × 6,28 ≈ 12,6 rad/s'dir. Yarıçap 5 cm ise hesaba 5 değil 0,05 yazılır; aksi halde hız 100 kat büyük çıkar.
+:::
+
+### 1.6. Gözle: Doğrusal Hız ve Dönüş Hızı — İleri, Geri ve Yerinde Dönme
+
+İki tekerleğin hızı bilindiğinde robotun referans noktasının hızı bulunabilir. Referans noktası iki tekerleğin tam ortasında olduğu için robotun **doğrusal hızı** v, iki tekerlek hızının ortalamasıdır. Robotun **açısal hızı** ω ise iki tekerlek hızının farkının tekerlekler arası mesafeye bölümüdür:
+
+@fig sekiller/h3/kinematik_baglantilar.png | Şekil #baglanti — Diferansiyel sürüşün temel kinematik bağıntıları | 6.3
+
+Bu iki büyüklük 1. haftadan tanıdığınız Twist mesajının iki alanıdır: v, `linear.x` alanına; ω da `angular.z` alanına karşılık gelir. Tekerlek denklemlerindeki ω_L ve ω_R tekerleklerin dönüş hızıdır; alt indissiz ω ise bütün robot gövdesinin dönüş hızıdır. Bu ikisini karıştırmamak gerekir.
+
+@label Örnek 3: r = 0,05 m, L = 0,20 m, ω_R = 4 rad/s ve ω_L = 2 rad/s olsun. Önce çevresel hızlar bulunur: u_R = 0,05 × 4 = 0,20 m/s ve u_L = 0,05 × 2 = 0,10 m/s. Robotun doğrusal hızı v = (0,20 + 0,10) / 2 = 0,15 m/s, açısal hızı ω = (0,20 − 0,10) / 0,20 = 0,50 rad/s'dir. ω pozitif olduğu için robot sola döner.
+
+İşlem sırası hep aynıdır: Önce iki çevresel hız bulunur, sonra toplamları ikiye bölünür, en son sağdan sol çıkarılıp L'ye bölünür. **İleri gitmek** için iki tekerlek aynı hızda ileri, **geri gitmek** için aynı hızda geri döner; o zaman v negatif, ω sıfır olur. **Yerinde dönmek** için tekerlekler aynı büyüklükte ama zıt yönde döner; o zaman ortalama sıfırdır, yani v = 0 olur ve robot yalnızca döner.
+
+### 1.7. Gözle: Yay Çizerek Hareket ve Dönüş Yarıçapı
+
+Robot hem ilerleyip hem dönüyorsa, yani v ve ω ikisi de sıfırdan farklıysa, bir çember yayı üzerinde hareket eder. Robotun o anda çevresinde döndüğü noktaya **anlık dönme merkezi**, bu noktanın referans noktasına uzaklığına **dönüş yarıçapı** R denir. Dönme merkezi iki tekerleği birleştiren eksenin uzantısı üzerindedir ve dönüş yarıçapı şöyle bulunur: **R = v / ω**.
+
+@fig sekiller/h3/eski/sekil_4.png | Şekil #icr — Sola dönüşte anlık dönme merkezi ve tekerleklerin izledikleri yollar | 4.4
+
+Örnek 3'teki robot için R = 0,15 / 0,50 = 0,30 m'dir. Sol tekerlek dönüşün iç tarafında, sağ tekerlek dış tarafındadır; bu yüzden sağ tekerlek aynı sürede daha uzun yol alır. R pozitifse dönme merkezi robotun solunda, negatifse sağındadır. Özel durumlarda ω = 0 ise robot düz gider ve R hesaplanmaz; v = 0 ise R = 0'dır ve robot yerinde döner; bir tekerlek durursa R = L / 2 olur.
+
+@fig sekiller/h3/yaricaplar.png | Şekil #yaricap — Hız ve dönüş hızının dönüş yarıçapına etkisi | 5.8
+
+Şekil #yaricap'ten görüldüğü gibi doğrusal hız iki katına çıkınca dönüş yarıçapı da iki katına çıkar; açısal hız yarıya inince de yarıçap iki katına çıkar. Keskin bir dönüş için ya hız azaltılır ya da açısal hız artırılır.
+
+### 1.8. Gözle: İstenen Hızdan Tekerlek Hızlarına — Ters Kinematik
+
+Şimdiye kadar tekerlek hızlarından robotun hızını bulduk. Robot yazılımında ise genellikle tersi gerekir: Robota "0,1 m/s hızla ilerle ve 0,5 rad/s hızla sola dön" komutu verilir ve yazılım bu komutu iki tekerleğin hızına çevirmelidir. Buna **ters kinematik** denir. 1.6'daki bağıntılar ters çevrildiğinde şu sonuç elde edilir: u_R = v + (L / 2) · ω ve u_L = v − (L / 2) · ω. Tekerleklerin açısal hızları için bu çevresel hızlar r'ye bölünür.
+
+@label Örnek 4: Robotun v = 0,12 m/s ve ω = 0,40 rad/s ile hareket etmesi isteniyor; L = 0,20 m ve r = 0,04 m. Önce (L / 2) · ω = 0,10 × 0,40 = 0,04 m/s hesaplanır. Bu değer sağa eklenip soldan çıkarılır: u_R = 0,16 m/s ve u_L = 0,08 m/s. Son olarak r'ye bölünür: ω_R = 4 rad/s ve ω_L = 2 rad/s.
+
+UGV robotunun yazılımı da bu hesabı aynen yapar. Robotun `ugv_base` paketindeki `kinematics.py` dosyasında bulunan aşağıdaki fonksiyon, `/cmd_vel` topic'inden gelen her komutu sol ve sağ tekerlek hızlarına çevirir; `ugv_base_node` bu hesabı saniyede 50 kez yapar ve her tekerleği bu hıza ulaştıracak biçimde sürer (fonksiyonun açıklama satırı Türkçeye çevrilmiştir):
+
+::: kod
+def twist_to_wheels(linear, angular, separation):
+    """(v, w) -> (sol, sağ) tekerlek çevresel hızı [m/s]."""
+    half = separation / 2.0
+    return linear - angular * half, linear + angular * half
+:::
+
+Fonksiyondaki `linear` v'ye, `angular` ω'ya, `separation` da L'ye karşılık gelir. Fonksiyon önce L'nin yarısını bulur, sonra solu v − ω · L / 2, sağı v + ω · L / 2 olarak döndürür; bu, yukarıdaki bağıntıların ta kendisidir. Simülasyonda bu işi Gazebo'nun diferansiyel sürüş eklentisi aynı bağıntılarla yapar.
+
+@table Tablo #terssoru — Ters kinematik alıştırması | 1000,1000,1000,1000,1400,1400,1450,1450
+| v (m/s) | ω (rad/s) | L (m) | r (m) | u_R (m/s) | u_L (m/s) | ω_R (rad/s) | ω_L (rad/s) |
+| 0,10 | 0,00 | 0,20 | 0,05 |  |  |  |  |
+| 0,10 | 0,50 | 0,20 | 0,05 |  |  |  |  |
+| 0,00 | −0,80 | 0,20 | 0,05 |  |  |  |  |
+| −0,08 | 0,00 | 0,20 | 0,05 |  |  |  |  |
+@endtable
+
+::: egitmen Eğitmen için: Tablo #terssoru'nin yanıtları
+1) u_R = u_L = 0,10 m/s; ω_R = ω_L = 2 rad/s. 2) u_R = 0,15, u_L = 0,05 m/s; ω_R = 3, ω_L = 1 rad/s. 3) u_R = −0,08, u_L = 0,08 m/s; ω_R = −1,6, ω_L = 1,6 rad/s (yerinde sağa dönüş). 4) u_R = u_L = −0,08 m/s; ω_R = ω_L = −1,6 rad/s (düz geri). Kontrol için bulunan tekerlek hızları 1.6'daki bağıntılara konduğunda verilen v ve ω geri elde edilmelidir.
+:::
+
+### 1.9. Gözle: Tekerlek Yarıçapının ve Tekerlekler Arası Mesafenin Harekete Etkisi
+
+u = r · ω bağıntısına göre aynı motor dönüş hızında büyük tekerlekli robot daha hızlı gider. Yazılımın bildiği yarıçap gerçekteki yarıçaptan farklıysa robot istenen mesafeyi doğru gidemez: Lastik yük altında ezilip yarıçapı %2 küçülmüşse, robot 1 m gitmesi gerekirken yaklaşık 0,98 m gider. ugv-ros'un `robot.yaml` dosyasında yarıçapın bu yüzden 1 m'lik düz bir sürüş testiyle düzeltilmesi önerilir.
+
+ω = (u_R − u_L) / L bağıntısına göre de aynı tekerlek hızı farkında L büyükse robot daha yavaş, L küçükse daha hızlı döner. Yazılımın kullandığı L gerçek değerden farklıysa robotun dönüşleri hatalı olur: Robot 90° dönmesi gerekirken 80° ya da 110° dönebilir. L, tekerleklerin zemine değdiği noktalar arasındaki mesafedir; geniş ya da yumuşak tekerleklerde bu noktaların yeri tam belli olmadığı için etkin L, cetvelle ölçülen değerden biraz farklı çıkabilir. Bu hafta hem simülasyonda hem gerçek robotta dönüşleri ölçecek, model ile ölçüm arasındaki farkı kendiniz bulacaksınız.
+
+::: not
+Bir robotun hareketi modelden farklı çıktığında yapılacak ilk iş r ve L'yi hedefi tutturana kadar rastgele değiştirmek değildir. Önce fark ölçülür, nedeni düşünülür ve tek bir değişken kanıta dayanarak değiştirilir. r ve L'nin ölçümle düzeltilmesi (kalibrasyon) 4. haftada enkoderlerle birlikte ele alınacaktır.
+:::
+
+### 1.10. Gözle: Güvenli Hız Sınırları
+
+Hızlı giden bir robot daha geç durur, engelleri daha geç fark eder ve tekerlekleri daha çok kayar. Bu yüzden yeni bir hareket her zaman düşük hızla denenir. Bu derste ilk denemeler en fazla 0,1–0,15 m/s doğrusal hız ve 0,5 rad/s açısal hızla yapılır. UGV robotunun yazılımı da robotu korumak için birkaç sınır uygular:
+
+@term Tekerlek hız sınırı | `ugv_base_node`, motorların ulaşabileceği en yüksek tekerlek hızını bilir. Bir komut bu sınırı aşan bir tekerlek hızı gerektirirse iki tekerleğin hızını aynı oranda azaltır. Böylece robot daha yavaş ama aynı yarıçaplı yayı izler; yalnızca bir tekerleği kesmek ise robotun yolunu değiştirirdi.
+
+@term Zaman aşımı | 1. haftada gördüğünüz gibi `mode_manager_node` 0,5 saniye komut alamazsa robotu durdurur. Bu yüzden hız komutları sürekli, saniyede birkaç kez gönderilir. Bunun bir sonucu da şudur: Son komuttan sonra robot yaklaşık 0,5 saniye daha hareket eder.
+
+@term Lidar freni | Gidiş yönünde 35 cm'den yakın bir engel varsa robot yavaşlar, 15 cm'de durur. Lidar alçak cisimleri ve masa kenarlarını göremez.
+
+@term Web arayüzü sınırları | Web arayüzündeki Speed kaydırıcısı en fazla 0,5 m/s'ye, Turn kaydırıcısı en fazla 3 rad/s'ye kadar çıkar.
+
+Bir hız komutu robotun gerçekten o hızla gittiği anlamına gelmez: Motorların hızlanması zaman alır, tekerlekler kayabilir ve pil gerilimi düştükçe motorlar zayıflar. Komut ile ölçülen hızı karıştırmamak gerekir.
+
+::: guvenlik
+Gerçek robotta yeni bir hareket ilk kez denenirken robot bir desteğe konur ve tekerlekleri havada bırakılır. Robot zeminde hareket ederken çalışma alanında kimse durmaz ve bir kişi her zaman acil durdurmaya hazır bekler. Aynı anda yalnızca bir kaynak robota hız komutu gönderir; bir grup üyesi komut gönderirken diğerleri web arayüzünden robotu sürmez.
+:::
+
+### 1.11. Uygula: Hareketi Önce Tahmin Et, Sonra Simülasyonda Gözle
+
+Bu adımda 1.5–1.8'deki bağıntıları simülasyonda sınayacaksınız. Robotun her tekerleğinin anlık dönüş hızı `/joint_states` topic'inde yayınlanır. Mesajın `velocity` alanında önce sol, sonra sağ tekerleğin açısal hızı rad/s cinsinden yazar. Komut verdiğiniz v ve ω değerlerinden tekerlek hızlarını önce kendiniz hesaplayacak, sonra bu topic'ten okuyup karşılaştıracaksınız.
+
+::: yonerge Uygula — Yönerge 1: Tekerlek hızlarını hesapla ve simülasyonda doğrula | 25 dk
+Düzenek: Simülasyonu çalışan bilgisayar, iki terminal, hesap makinesi
+1. Tablo #olcum1'deki her satır için r = 0,0425 m ve L = 0,17 m alarak u_L, u_R, ω_L ve ω_R değerlerini hesaplayın ve robotun nasıl hareket edeceğini tahmin edin.
+2. İlk satırdaki komutu yayınlayın: `ros2 topic pub --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{linear: {x: 0.2}, angular: {z: 0.0}}"`
+3. Robot hareket ederken ikinci terminalde `ros2 topic echo /joint_states --once` komutunu çalıştırın; `velocity` altındaki iki değeri tabloya yazın.
+4. Yayını Ctrl+C ile durdurun; komuttaki `x` ve `z` değerlerini değiştirerek diğer satırları da aynı biçimde deneyin.
+5. Her satırda hesapladığınız ve okuduğunuz tekerlek hızlarını karşılaştırın; Gazebo'da robotun hareketini tahmininizle karşılaştırın.
+Çıktı: Hesaplanan ve okunan tekerlek hızlarını karşılaştıran doldurulmuş Tablo #olcum1.
+Kabul:
+- [ ] Bütün satırlarda tekerlek hızları önce elle hesaplanmış.
+- [ ] Okunan değerler hesaplanan değerlerle uyumlu.
+- [ ] Yerinde dönüşte tekerleklerin zıt yönde döndüğü gösterilmiş.
+:::
+
+@table Tablo #olcum1 — Tekerlek hızlarının hesaplanması ve ölçülmesi | 1800,1700,2000,2100,2100
+| v (m/s) | ω (rad/s) | Hesaplanan ω_L ve ω_R | Okunan ω_L ve ω_R | Robotun hareketi |
+| 0,2 | 0 |  |  |  |
+| 0,1 | 0,5 |  |  |  |
+| 0,1 | −0,5 |  |  |  |
+| 0 | 0,5 |  |  |  |
+| 0,0425 | 0,5 |  |  |  |
+@endtable
+
+@fig sekiller/h3/joint_states.png | Şekil #joint — v = 0,1 m/s ve ω = 0,5 rad/s komutunda tekerleklerin dönüş hızları | 4.6
+
+Şekil #joint'te sol tekerlek 1,35 rad/s, sağ tekerlek 3,35 rad/s dönmektedir. Ters kinematikle hesaplayalım: u_L = 0,1 − 0,085 × 0,5 = 0,0575 m/s ve ω_L = 0,0575 / 0,0425 ≈ 1,35 rad/s; u_R = 0,1 + 0,085 × 0,5 = 0,1425 m/s ve ω_R ≈ 3,35 rad/s. Hesap ile simülasyon tam olarak uyuşur. Son satırdaki komutta sol tekerleğin hızı sıfır çıkar; robot duran sol tekerleğin çevresinde döner.
+
+### 1.12. Uygula: Mesafeyi ve Açıyı Süreye Çevir
+
+Sabit hızla düz giden bir robotun belli bir yolu ne kadar sürede gideceği süre = yol / v ile bulunur. Sabit açısal hızla dönen bir robotun belli bir açıyı ne kadar sürede döneceği de süre = açı / ω ile bulunur; burada açı radyan olmalıdır. Örneğin 1 m yolu 0,2 m/s hızla gitmek 5 saniye, 90° = π/2 rad'lık dönüşü 0,5 rad/s hızla yapmak π ≈ 3,14 saniye sürer.
+
+Robotu belli bir süre hareket ettirmek için `ros2 topic pub` komutunun `--times` seçeneği kullanılabilir: `--times 45 --rate 10` yazılırsa komut saniyede 10 mesaj göndererek toplam 45 mesaj yollar ve kapanır. 45 mesaj yaklaşık 4,5 saniye sürer. 1.10'da gördüğünüz zaman aşımı nedeniyle robot son mesajdan sonra yaklaşık 0,5 saniye daha hareket ettiği için toplam hareket süresi yaklaşık 5 saniye olur. Aynı hesapla 3,14 saniyelik bir dönüş için 27 mesaj gönderilir.
+
+::: kod
+ros2 topic pub --times 45 --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{linear: {x: 0.2}}"
+ros2 topic pub --times 27 --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{angular: {z: 0.5}}"
+:::
+
+::: yonerge Uygula — Yönerge 2: Süreli hareket et ve modeli ölçümle karşılaştır | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar, iki terminal
+1. `gz model -m ugv -p` komutuyla robotun Gazebo'daki pozunu okuyup not edin.
+2. Yukarıdaki ilk komutla robotu 1 m ilerletin. Robot durunca pozu yeniden okuyun ve iki konum arasındaki uzaklığı hesaplayın.
+3. İkinci komutla robotu 90° sola döndürün. Robot durunca pozu yeniden okuyun; yönelimdeki değişimi radyandan dereceye çevirin.
+4. Ölçtüğünüz yolu ve açıyı modelin öngördüğü 1 m ve 90° ile karşılaştırın; farkı yüzde olarak hesaplayın.
+5. Aynı ölçümü robotun kendi tahminiyle de yapın: Hareketlerden önce ve sonra `poz_izleyici` düğümünün yazdığı değerleri okuyun.
+Çıktı: Model, Gazebo ölçümü ve robotun kendi tahmini için yol ve açı değerlerini karşılaştıran bir tablo.
+Kabul:
+- [ ] Süreler bağıntılarla doğru hesaplanmış.
+- [ ] Düz gidişte ölçülen yol 1 m'ye yakın bulunmuş.
+- [ ] Dönüşteki ölçüm ile model arasındaki fark yüzde olarak yazılmış.
+:::
+
+::: not
+Düz gidişte simülasyon ile model birbirine çok yakın sonuç verir; ugv-ros simülasyonunda 45 mesajla robot 0,98 m gitmiştir. Dönüşte ise Gazebo'nun ölçtüğü açı ile modelin öngördüğü 90° arasında belirgin bir fark görebilirsiniz. Bu farkın nedenini 2.3'te araştıracak ve 2.4'te hız planınızı buna göre düzelteceksiniz. Gerçek robotta motorların hızlanması zaman aldığı için düz gidişte de birkaç santimetrelik fark beklenir.
+:::
+
+### 1.13. Uygula: Yay ve Dönüş Yarıçapını Gözle
+
+Bu adımda 1.7'deki R = v / ω bağıntısını RViz2'de gözleyeceksiniz. Robotun izi, 1. haftadaki gibi RViz2'nin Odometry görüntüsüyle çizdirilir. Üç farklı komutla robota çember çizdirip çemberlerin büyüklüklerini RViz2'nin 1 m'lik ızgarasıyla karşılaştıracaksınız.
+
+::: yonerge Uygula — Yönerge 3: Üç farklı çember çizdir ve yarıçapları karşılaştır | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar, RViz2
+1. RViz2'de Fixed Frame'i `odom` yapın; RobotModel ve `/odometry/filtered` için Odometry görüntülerini ekleyin.
+2. Her komut için R = v / ω ile dönüş yarıçapını ve bir tam turun süresini (2π / ω) hesaplayın.
+3. `ros2 topic pub --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{linear: {x: 0.1}, angular: {z: 0.5}}"` komutuyla robota bir tam tur attırın ve Ctrl+C ile durdurun.
+4. Aynı işlemi önce `x: 0.2` ve `z: 0.5`, sonra `x: 0.1` ve `z: 0.25` değerleriyle tekrarlayın.
+5. RViz2'deki üç çemberin çaplarını ızgarayla karşılaştırın: Hangi iki çember aynı büyüklükte, hangisi yarı büyüklükte?
+Çıktı: Üç çemberin hesaplanan yarıçapları ve RViz2'deki gözlemi.
+Kabul:
+- [ ] Üç komut için yarıçap ve tur süresi doğru hesaplanmış.
+- [ ] v iki katına çıkınca ya da ω yarıya inince çemberin iki katına büyüdüğü gözlenmiş.
+:::
+
+::: ipucu
+Çemberler birbirinin üstüne çizilirse okumak zorlaşır. Bir çember bittikten sonra robotu `ros2 topic pub --times 30 --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{linear: {x: 0.2}}"` komutuyla biraz ilerletip sonraki çembere geçin.
+:::
+
+## 2. TASARLA VE ÜRET
+
+@sure Önerilen süre: 70 dk. Artık bir hız komutunun robotu nasıl hareket ettirdiğini hesaplayabiliyorsunuz. Şimdi robota düz, kare, daire ve sekiz çizdirecek bir hız planı tasarlayacak, bu planı uygulayan düğümü yazacak, ilk testin ölçümüne göre planı düzeltecek ve sonucu gerçek robotta deneyeceksiniz.
+
+### 2.1. Tasarla: Düz, Kare, Daire ve Sekiz İçin Hız Planı
+
+Bir hız planı, hareketi **bölümlere** ayırır; her bölümde robot sabit bir v ve ω ile belirli bir süre hareket eder. Bu hafta hedefe bakarak kendini düzelten bir kontrol yoktur; robot yalnızca önceden hesaplanmış hız ve süreleri uygular. Bu yüzden plan dikkatle hesaplanmalıdır. Şekil #plan dört hareketin bölümlerini göstermektedir.
+
+@fig sekiller/h3/plan_sekilleri.png | Şekil #plan — Dört hareketin hız bölümleri | 6.3
+
+Plan v = 0,15 m/s ile yapılsın. **Düz** hareket tek bölümdür: 1 m'lik kenar için süre 1 / 0,15 ≈ 6,7 s'dir. **Kare**, dört kez tekrarlanan iki bölümden oluşur: 1 m düz gitmek ve yerinde 90° sola dönmek. Dönüş 0,5 rad/s ile yapılırsa süresi (π/2) / 0,5 ≈ 3,14 s'dir. **Daire** tek bölümdür: 0,5 m yarıçaplı bir daire için ω = v / R = 0,15 / 0,5 = 0,3 rad/s, bir tam turun süresi 2πR / v = 2π × 0,5 / 0,15 ≈ 20,9 s'dir. **Sekiz**, biri sola (ω > 0), biri sağa (ω < 0) iki daireden oluşur; 0,4 m yarıçap için ω = ±0,375 rad/s ve her dairenin süresi ≈ 16,8 s'dir. Her planın sonuna robotun durması için kısa bir sıfır hız bölümü eklenir.
+
+@table Tablo #planformu — Hız planı formu (kare için doldurulmuş örnek satırlarla) | 900,2700,1200,1300,1300,2300
+| Bölüm | Hareket | v (m/s) | ω (rad/s) | Süre (s) | u_L ve u_R (m/s) |
+| 1 | Düz git (1 m) | 0,15 | 0 | 6,7 | 0,150 ve 0,150 |
+| 2 | Yerinde 90° sola dön | 0 | 0,5 | 3,14 | −0,043 ve 0,043 |
+| 3–8 | Bölüm 1 ve 2 üç kez daha tekrarlanır |  |  |  |  |
+| 9 | Dur | 0 | 0 | 1,0 | 0 ve 0 |
+@endtable
+
+Grubunuz daire ve sekiz için de aynı formu doldurur ve her bölümdeki tekerlek hızlarını ters kinematikle hesaplar. Planı uygulamadan önce şunları kontrol edin:
+
+- Bütün hızlar 1.10'daki güvenli sınırların altında mı? Tekerlek hızlarından hiçbiri robotun ulaşabileceği hızı aşıyor mu?
+- Robotun gövdesi ve dönerken taradığı alan, çalışma alanına sığıyor mu? Sekizin genişliği 4R, yani 1,6 m'dir.
+- Süreler doğru birimle (saniye) ve açılar radyanla hesaplandı mı?
+- İlk testten sonra hangi tek değişkeni değiştireceğinize nasıl karar vereceksiniz?
+
+### 2.2. Üret: Hız Planını Uygulayan Düğüm
+
+Planı uygulayacak düğüm `sekil_surucu.py` adıyla paketin iç klasöründe oluşturulur. Düğüm şekli ve hızları parametrelerden okur, planı bölümlerin listesine çevirir ve bir zamanlayıcıyla saniyede 10 kez o anki bölümün hız komutunu `/cmd_vel/teleop` topic'ine yayınlar. Yayın sürekli yapıldığı için `mode_manager_node`'un zaman aşımı devreye girmez.
+
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import Twist
+
+
+class SekilSurucu(Node):
+    """Robota düz, kare, daire ya da sekiz çizdiren hız planını uygular."""
+
+    def __init__(self):
+        super().__init__('sekil_surucu')
+        self.declare_parameter('sekil', 'kare')       # duz, kare, daire, sekiz
+        self.declare_parameter('hiz', 0.15)           # doğrusal hız v (m/s)
+        self.declare_parameter('kenar', 1.0)          # düz ve kare için kenar (m)
+        self.declare_parameter('yaricap', 0.5)        # daire ve sekiz için yarıçap (m)
+        self.declare_parameter('donus_hizi', 0.5)     # yerinde dönüş hızı (rad/s)
+        self.declare_parameter('donus_katsayisi', 1.0)  # bütün açısal hızların çarpanı
+        self.declare_parameter('teker_arasi', 0.17)   # L, robot.yaml'daki wheel_separation (m)
+
+        self.plan = self.plan_hazirla()
+        self.sira = 0
+        self.bolum_baslangici = None
+        self.yayinci = self.create_publisher(Twist, '/cmd_vel/teleop', 10)
+        self.zamanlayici = self.create_timer(0.1, self.zamanlayici_calisti)
+:::
+
+Düğümün yedi parametresi vardır. `sekil` hangi hareketin çizileceğini seçer; `hiz`, `kenar`, `yaricap` ve `donus_hizi` 2.1'deki hesaplarda kullandığınız değerlerdir. `donus_katsayisi` planın bütün açısal hızlarını bu sayıyla çarpar; başlangıçta 1,0'dır, yani planı değiştirmez. Bu parametreyi 2.4'te kullanacaksınız. `teker_arasi` yalnızca ekrana tekerlek hızlarını yazmak için kullanılır. `sira` o anda uygulanan bölümün sıra numarasını, `bolum_baslangici` da o bölümün başladığı zamanı tutar.
+
+::: kod
+    def plan_hazirla(self):
+        """Şekli (v, w, süre, açıklama) bölümlerinin listesine çevirir."""
+        sekil = self.get_parameter('sekil').value
+        v = self.get_parameter('hiz').value
+        kenar = self.get_parameter('kenar').value
+        r = self.get_parameter('yaricap').value
+        w_don = self.get_parameter('donus_hizi').value
+        k = self.get_parameter('donus_katsayisi').value
+
+        duz = (v, 0.0, kenar / v, 'düz git')
+        sola_don = (0.0, k * w_don, (math.pi / 2) / w_don, 'yerinde 90 derece sola dön')
+        tur = 2 * math.pi * r / v  # bir tam çemberin süresi
+
+        if sekil == 'duz':
+            plan = [duz]
+        elif sekil == 'kare':
+            plan = [duz, sola_don] * 4
+        elif sekil == 'daire':
+            plan = [(v, k * v / r, tur, 'sola daire')]
+        elif sekil == 'sekiz':
+            plan = [(v, k * v / r, tur, 'sola daire'), (v, -k * v / r, tur, 'sağa daire')]
+        else:
+            self.get_logger().error(f'Bilinmeyen sekil: {sekil}')
+            plan = []
+        return plan + [(0.0, 0.0, 1.0, 'dur')]
+:::
+
+`plan_hazirla` fonksiyonu 2.1'deki hesapları koda çevirir. Her bölüm dört değerli bir demetle (tuple) yazılır: v, ω, süre ve açıklama. Düz gitme süresi kenar / v, 90° dönme süresi (π/2) / ω, bir tam çemberin süresi de 2πR / v ile hesaplanır. Python'da bir listeyi bir sayıyla çarpmak listeyi o kadar kez tekrarlar; `[duz, sola_don] * 4` yazımı, karenin sekiz bölümünü tek satırda oluşturur. Listenin sonuna her zaman bir "dur" bölümü eklenir.
+
+::: kod
+    def zamanlayici_calisti(self):
+        if self.sira >= len(self.plan):
+            return
+        simdi = self.get_clock().now()
+        if self.bolum_baslangici is None:
+            self.bolum_baslangici = simdi
+            self.bolumu_yazdir()
+        v, w, sure, _ = self.plan[self.sira]
+        gecen = (simdi - self.bolum_baslangici).nanoseconds / 1e9
+        if gecen >= sure:
+            # Bölüm bitti: sıradaki bölüme geç
+            self.sira += 1
+            self.bolum_baslangici = None
+            if self.sira >= len(self.plan):
+                self.yayinci.publish(Twist())  # son kez sıfır hız
+                self.get_logger().info('Sekil tamamlandi. Ctrl+C ile kapatabilirsiniz.')
+            return
+        komut = Twist()
+        komut.linear.x = v
+        komut.angular.z = w
+        self.yayinci.publish(komut)
+:::
+
+Zamanlayıcı her 0,1 saniyede bu fonksiyonu çağırır. Fonksiyon önce bölümün başlangıcından bu yana geçen süreyi hesaplar; süre dolduysa sıradaki bölüme geçer, dolmadıysa o bölümün v ve ω değerlerini bir Twist mesajıyla yayınlar. `get_clock().now()` düğümün saatini okur; `nanoseconds / 1e9` işlemi nanosaniyeyi saniyeye çevirir. Plan bittiğinde son bir sıfır hız mesajı gönderilir.
+
+`bolumu_yazdir` fonksiyonu her bölüm başladığında bölümün v, ω ve süre değerlerini ve 1.8'deki ters kinematikle hesaplanan sol ve sağ tekerlek hızlarını ekrana yazar; tam hâli TAMAMLANMIŞ UYGULAMA PYTHON KODLARI bölümündedir. Dosyanın sonuna 1. ve 2. haftadaki düğümlerinizle aynı `main` fonksiyonu, setup.py'ye de `'sekil_surucu = deneyap_ugv.sekil_surucu:main',` satırı eklenir.
+
+::: bilgi
+Düğüm bölüm sürelerini kendi saatiyle ölçer. Simülasyonda zaman Gazebo'nun hesapladığı simülasyon saatine göre akar; Gazebo yavaş çalışan bir bilgisayarda gerçek zamandan yavaş ilerleyebilir. Bu yüzden düğüm simülasyonda `--ros-args -p use_sim_time:=true` ile başlatılır; böylece düğümün saati simülasyon saatini izler. Gerçek robotta bu parametre yazılmaz.
+:::
+
+::: yonerge Üret — Yönerge 4: Şekil sürücü düğümünü yaz ve düz hareketle dene | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. `sekil_surucu.py` dosyasını oluşturup bu bölümdeki parçaları, `bolumu_yazdir` ve `main` fonksiyonlarını yazın; setup.py'ye düğümün satırını ekleyin.
+2. Paketi `/home/workdir` klasöründe derleyin ve `source install/setup.bash` komutunu çalıştırın.
+3. `gz model -m ugv -p` ile robotun başlangıç pozunu okuyun.
+4. `ros2 run deneyap_ugv sekil_surucu --ros-args -p sekil:=duz -p use_sim_time:=true` ile düz hareketi çalıştırın; ekrana yazılan tekerlek hızlarını 2.1'deki planınızla karşılaştırın.
+5. Robot durunca pozu yeniden okuyun ve gidilen yolu hesaplayın.
+Çıktı: Hız planını uygulayan düğüm ve düz hareketin ölçüm sonucu.
+Kabul:
+- [ ] Düğüm hatasız çalışıyor ve her bölümün başında bir satır yazıyor.
+- [ ] Ekrana yazılan tekerlek hızları elle hesaplananlarla aynı.
+- [ ] Robot düz harekette yaklaşık 1 m gidip duruyor.
+:::
+
+::: hata
+Hız planı bitmeden düğümü Ctrl+C ile durdurduğunuzda robot hemen durmaz; 0,5 saniyelik zaman aşımı dolana kadar son komutla hareket etmeye devam eder. Robotu hemen durdurmanız gerekiyorsa acil durdurma servisini ya da web arayüzündeki EMERGENCY STOP düğmesini kullanın.
+:::
+
+### 2.3. Üret: Kare ve Daire Çizdir — İlk Test ve Ölçüm
+
+Bu adımda kare ve daire planlarını simülasyonda ilk kez uygulayacak ve sonucu ölçeceksiniz. Bir kare ya da daire tamamlandığında robot, başladığı noktaya ve başladığı yöne geri dönmelidir. Bu yüzden ilk testin başarısı iki sayıyla ölçülür: başlangıç ile bitiş arasındaki konum farkı ve yönelim farkı.
+
+Ölçümü robotun gerçek pozunu veren `gz model -m ugv -p` komutuyla yapın. Robotun kendi tahminini gösteren `poz_izleyici` ile Gazebo'nun ölçtüğü gerçek pozun birbirinden farklı çıkabileceğini göreceksiniz. Robot kendi tahminini, tekerleklerin modelde ne kadar döndüğüne bakarak yapar; tekerlek modelden farklı hareket ederse robot bunu fark etmeyebilir. Bu, 4. haftada ayrıntılı olarak incelenecek önemli bir konudur.
+
+::: yonerge Üret — Yönerge 5: Kare ve daireyi çizdir, başlangıç ile bitişi karşılaştır | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. Robotun Gazebo'daki başlangıç pozunu `gz model -m ugv -p` ile okuyun; yönelimi dereceye çevirip Tablo #test'e yazın.
+2. `ros2 run deneyap_ugv sekil_surucu --ros-args -p sekil:=kare -p use_sim_time:=true` ile kareyi çizdirin. Plan bitince pozu yeniden okuyun.
+3. Konum farkını ve yönelim farkını hesaplayın. Kare bittiğinde robot başladığı yöne bakmalıydı; fazladan ne kadar döndü? Robotun dört dönüşte toplam kaç derece döndüğünü bulun.
+4. Simülasyonu yeniden başlatın ve aynı ölçümü `sekil:=daire` ile tekrarlayın.
+5. Her şekil için **dönüş katsayısını** hesaplayın: katsayı = beklenen toplam dönüş / ölçülen toplam dönüş. Örneğin kare ve daire için beklenen toplam dönüş 360°'dir.
+Çıktı: İlk testin ölçüm sonuçları ve iki şekil için hesaplanan dönüş katsayıları.
+Kabul:
+- [ ] Başlangıç ve bitiş pozları Gazebo'dan okunmuş.
+- [ ] Konum ve yönelim farkları hesaplanmış.
+- [ ] Kare ve daire için dönüş katsayısı hesaplanmış.
+:::
+
+@table Tablo #test — İlk ve ikinci test ölçüm tablosu | 1500,1600,2300,1700,1300,1300
+| Şekil | Katsayı | Başlangıç ve bitiş (x, y, θ) | Konum farkı (m) | Fazladan dönüş | Toplam dönüş |
+| Kare | 1,0 |  |  |  |  |
+| Daire | 1,0 |  |  |  |  |
+| Kare | (ikinci test) |  |  |  |  |
+| Daire | (ikinci test) |  |  |  |  |
+| Sekiz | (ikinci test) |  |  |  |  |
+@endtable
+
+ugv-ros simülasyonunda yapılan ilk testte kare tamamlandığında robot başladığı yerden 0,89 m uzakta ve başladığı yönden 121° fazla dönmüş olarak durmuştur. Dört dönüşte toplam 360° + 121° = 481° dönmüş, yani her köşede 90° yerine yaklaşık 120° dönmüştür. Bu durumda kare için dönüş katsayısı 360 / 481 ≈ 0,75 bulunur. Dairede robot 360° yerine 444° dönmüş ve katsayı 360 / 444 ≈ 0,81 çıkmıştır.
+
+### 2.4. Üret: Dönüş Katsayısıyla İkinci Test ve Sekiz
+
+İlk test planın bir yerinde sistematik bir hata olduğunu gösterdi: Robot düz giderken doğru mesafeyi gidiyor, ama dönüşlerde modelin öngördüğünden fazla dönüyor. Bilimsel bir deneyde olduğu gibi şimdi **yalnızca bir değişken** değiştirilecek: planın açısal hızları. Bunun için düğümün `donus_katsayisi` parametresine 2.3'te bulduğunuz katsayı verilir. Düğüm bütün açısal hızları bu sayıyla çarptığı için yerinde dönüşler ve yaylar küçülür; süreler ve doğrusal hız değişmez.
+
+Simülasyonda robotun fazla dönmesinin olası bir nedeni 1.9'da anlatılan etkin L'dir: Simülasyondaki tekerlekler geniş silindirlerdir ve zemine tam orta çizgilerinden değmeyebilir. Etkin L, yazılımın kullandığı 0,17 m'den küçükse robot aynı tekerlek hızı farkıyla daha hızlı döner. Gerçek robotta da dönüş katsayısı 1'den farklı çıkabilir; ancak değeri robottan robota, lastikten ve zeminden zemine değişir. Bu yüzden katsayı her robotta ve her zeminde yeniden ölçülür. Ayrıca yerinde dönüş ile yay hareketi için katsayı birbirinden biraz farklı çıkabilir; bu yüzden her şekil için kendi ölçtüğünüz katsayıyı kullanın.
+
+::: yonerge Üret — Yönerge 6: Katsayıyla ikinci testi yap ve sekiz çizdir | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. Simülasyonu yeniden başlatın; kareyi 2.3'te bulduğunuz katsayıyla çizdirin: `ros2 run deneyap_ugv sekil_surucu --ros-args -p sekil:=kare -p donus_katsayisi:=0.75 -p use_sim_time:=true`
+2. Başlangıç ve bitiş pozlarını karşılaştırıp sonucu Tablo #test'e yazın. İlk teste göre iyileşme oldu mu?
+3. Simülasyonu yeniden başlatıp daireyi kendi katsayısıyla çizdirin ve ölçün.
+4. Sekizi daire için bulduğunuz katsayıyla çizdirin: `-p sekil:=sekiz -p yaricap:=0.4 -p donus_katsayisi:=...` Sekiz bittiğinde robotun başladığı yere dönüp dönmediğini ölçün.
+5. Sonuç hâlâ yeterince iyi değilse katsayıyı aynı yöntemle yeniden hesaplayıp bir test daha yapın.
+Çıktı: İki test arasındaki farkı gösteren doldurulmuş Tablo #test ve sekiz hareketinin sonucu.
+Kabul:
+- [ ] İkinci testte yalnızca dönüş katsayısı değiştirilmiş.
+- [ ] Karenin ikinci testteki konum farkı ilk teste göre belirgin biçimde azalmış.
+- [ ] Sekiz hareketi tamamlanmış ve bitiş noktası ölçülmüş.
+:::
+
+@fig sekiller/h3/iz_karsilastirma.png | Şekil #izler — Robotun Gazebo'daki gerçek izi: turuncu ilk test, mavi katsayıyla ikinci test | 6.4
+
+Şekil #izler ugv-ros simülasyonunda kaydedilen gerçek izleri göstermektedir. Katsayı 0,75 ile ikinci testte kare kapanmış ve robot başladığı yerden yalnızca 4 cm uzakta, toplam 362° dönmüş olarak durmuştur. Daire ve sekizde 0,81 katsayısıyla bitiş noktası başlangıca 12–26 cm yaklaşmıştır; katsayı biraz daha düzeltilerek sonuç iyileştirilebilir. Kare için ikinci testte düğümün yazdığı çıktının bir kısmı Şekil #surucucikti'de görülmektedir.
+
+@fig sekiller/h3/sekil_surucu.png | Şekil #surucucikti — sekil_surucu düğümünün kare için ikinci testteki çıktısı (kısaltılmıştır) | 6.4
+
+::: hata
+İlk testten sonra birden fazla değeri aynı anda değiştirmek sık yapılan bir hatadır. Hem hızı hem katsayıyı hem kenar uzunluğunu değiştirirseniz sonucun neden iyileştiğini ya da kötüleştiğini anlayamazsınız. Her testte yalnızca bir değişkeni değiştirin, diğer her şeyi aynı bırakın.
+:::
+
+### 2.5. Üret: Gerçek Robotta Deneme
+
+Simülasyonda yazdığınız düğüm gerçek robotta da çalışır; yalnızca `use_sim_time` parametresi yazılmaz. Gerçek robotun dönüş katsayısı simülasyondakinden farklı olacağı için ölçme ve düzeltme adımları gerçek robotta yeniden yapılır.
+
+::: yonerge Üret — Yönerge 7: Önce desteğin üzerinde, sonra zeminde dene | 10 dk
+Düzenek: UGV robotu, robotu tekerlekleri havada tutan destek, 2 m × 2 m engelsiz alan, şerit metre, açıölçer, kâğıt bant
+1. Robotun tekerlek çapını ve tekerlekler arası mesafeyi ölçün; `robot.yaml`'daki r = 0,0425 m ve L = 0,17 m değerleriyle karşılaştırın.
+2. Robot desteğin üzerindeyken bilgisayarınızı robotun ROS_DOMAIN_ID'sine bağlayın ve `ros2 run deneyap_ugv sekil_surucu --ros-args -p sekil:=daire -p hiz:=0.1` komutuyla tekerleklerin dönüş yönlerini gözleyin: Sola dairede sağ tekerlek daha hızlı dönmelidir.
+3. Robotu zemine, bantla işaretlediğiniz başlangıç noktasına koyun. Kareyi küçük ve yavaş çizdirin: `-p sekil:=kare -p kenar:=0.5 -p hiz:=0.1`
+4. Kare bitince robotun başlangıçtan ne kadar uzakta olduğunu şerit metreyle, ne kadar fazla ya da eksik döndüğünü açıölçerle ölçün; gerçek robotun dönüş katsayısını hesaplayın.
+5. Katsayıyla ikinci testi yapın ve sonucu simülasyondakiyle karşılaştırın.
+Çıktı: Gerçek robotun ölçülen r ve L değerleri, dönüş katsayısı ve iki testin sonuçları.
+Kabul:
+- [ ] İlk deneme robot desteğin üzerindeyken yapılmış.
+- [ ] Gerçek robotun dönüş katsayısı ölçümle bulunmuş.
+- [ ] İkinci testte karenin kapanma hatası azalmış.
+:::
+
+::: gercek
+Bu adımın komutları simülasyonda test edilmiştir. Gerçek robotta tekerlek yönlerinin, kare ve daire hareketlerinin ve dönüş katsayısı ölçümünün de denenmesi gerekir.
+:::
+
+::: guvenlik
+Robot zeminde hareket ederken çalışma alanında kimse durmaz; bir kişi her zaman web arayüzündeki EMERGENCY STOP düğmesinin başında bekler. Ölçümler robot tamamen durduktan sonra yapılır. Robotu desteğe koymadan ya da desteğin üzerinden alırken düğümü kapatın.
+:::
+
+## TAMAMLANMIŞ UYGULAMA PYTHON KODLARI
+
+Bu bölümde bu hafta `deneyap_ugv` paketine eklenen dosyanın tam içeriği ve setup.py dosyasının güncel `entry_points` bölümü verilmiştir. Önceki haftalarda yazılan düğümler değişmemiştir.
+
+@kodbaslik sekil_surucu.py dosyası
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import Twist
+
+
+class SekilSurucu(Node):
+    """Robota düz, kare, daire ya da sekiz çizdiren hız planını uygular."""
+
+    def __init__(self):
+        super().__init__('sekil_surucu')
+        self.declare_parameter('sekil', 'kare')       # duz, kare, daire, sekiz
+        self.declare_parameter('hiz', 0.15)           # doğrusal hız v (m/s)
+        self.declare_parameter('kenar', 1.0)          # düz ve kare için kenar (m)
+        self.declare_parameter('yaricap', 0.5)        # daire ve sekiz için yarıçap (m)
+        self.declare_parameter('donus_hizi', 0.5)     # yerinde dönüş hızı (rad/s)
+        self.declare_parameter('donus_katsayisi', 1.0)  # bütün açısal hızların çarpanı
+        self.declare_parameter('teker_arasi', 0.17)   # L, robot.yaml'daki wheel_separation (m)
+
+        self.plan = self.plan_hazirla()
+        self.sira = 0
+        self.bolum_baslangici = None
+        self.yayinci = self.create_publisher(Twist, '/cmd_vel/teleop', 10)
+        self.zamanlayici = self.create_timer(0.1, self.zamanlayici_calisti)
+
+    def plan_hazirla(self):
+        """Şekli (v, w, süre, açıklama) bölümlerinin listesine çevirir."""
+        sekil = self.get_parameter('sekil').value
+        v = self.get_parameter('hiz').value
+        kenar = self.get_parameter('kenar').value
+        r = self.get_parameter('yaricap').value
+        w_don = self.get_parameter('donus_hizi').value
+        k = self.get_parameter('donus_katsayisi').value
+
+        duz = (v, 0.0, kenar / v, 'düz git')
+        sola_don = (0.0, k * w_don, (math.pi / 2) / w_don, 'yerinde 90 derece sola dön')
+        tur = 2 * math.pi * r / v  # bir tam çemberin süresi
+
+        if sekil == 'duz':
+            plan = [duz]
+        elif sekil == 'kare':
+            plan = [duz, sola_don] * 4
+        elif sekil == 'daire':
+            plan = [(v, k * v / r, tur, 'sola daire')]
+        elif sekil == 'sekiz':
+            plan = [(v, k * v / r, tur, 'sola daire'), (v, -k * v / r, tur, 'sağa daire')]
+        else:
+            self.get_logger().error(f'Bilinmeyen sekil: {sekil}')
+            plan = []
+        return plan + [(0.0, 0.0, 1.0, 'dur')]
+
+    def zamanlayici_calisti(self):
+        if self.sira >= len(self.plan):
+            return
+        simdi = self.get_clock().now()
+        if self.bolum_baslangici is None:
+            self.bolum_baslangici = simdi
+            self.bolumu_yazdir()
+        v, w, sure, _ = self.plan[self.sira]
+        gecen = (simdi - self.bolum_baslangici).nanoseconds / 1e9
+        if gecen >= sure:
+            # Bölüm bitti: sıradaki bölüme geç
+            self.sira += 1
+            self.bolum_baslangici = None
+            if self.sira >= len(self.plan):
+                self.yayinci.publish(Twist())  # son kez sıfır hız
+                self.get_logger().info('Sekil tamamlandi. Ctrl+C ile kapatabilirsiniz.')
+            return
+        komut = Twist()
+        komut.linear.x = v
+        komut.angular.z = w
+        self.yayinci.publish(komut)
+
+    def bolumu_yazdir(self):
+        v, w, sure, aciklama = self.plan[self.sira]
+        L = self.get_parameter('teker_arasi').value
+        sol = v - w * L / 2
+        sag = v + w * L / 2
+        self.get_logger().info(
+            f'Bolum {self.sira + 1}/{len(self.plan)}: {aciklama}, v = {v:.2f} m/s, '
+            f'w = {w:.2f} rad/s, sure = {sure:.1f} s, sol teker = {sol:.3f} m/s, '
+            f'sag teker = {sag:.3f} m/s')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = SekilSurucu()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
+:::
+
+@kodbaslik setup.py dosyasındaki entry_points bölümü
+::: kod
+    entry_points={
+        'console_scripts': [
+            'durum_yayinci = deneyap_ugv.durum_yayinci:main',
+            'cizgi_izleyici = deneyap_ugv.cizgi_izleyici:main',
+            'poz_izleyici = deneyap_ugv.poz_izleyici:main',
+            'nokta_gosterici = deneyap_ugv.nokta_gosterici:main',
+            'sekil_surucu = deneyap_ugv.sekil_surucu:main',
+        ],
+    },
+:::
+
+## 3. DEĞERLENDİR
+
+@sure Önerilen süre: 20 dk.
+
+::: degerlendir Değerlendir — Süreç değerlendirme soruları
+Bu adımda amaç not vermek değil, öğrendiklerinizi ve deneyimlediklerinizi düşünüp değerlendirmenizdir. Aşağıdaki soruların size uygun olanlarını yanıtlayın.
+> Bu haftaki uygulamaları kendi cümlelerinizle anlatınız.
+> Diferansiyel sürüşlü bir robotun yön değiştirmek için neden direksiyona ihtiyacı yoktur?
+> İleri giderken sağ tekerlek daha hızlıysa robot hangi yöne döner? Bunu simülasyonda nasıl gördünüz?
+> `/joint_states` topic'inden okuduğunuz tekerlek hızları hesaplarınızla uyuştu mu? Uyuşmasaydı ne düşünürdünüz?
+> Kare çizerken robot neden başladığı yere tam olarak dönmedi? Farkı nasıl ölçtünüz?
+> İkinci testte yalnızca bir değişkeni değiştirmek neden önemlidir?
+> Robotun kendi tahmini ile Gazebo'nun ölçtüğü gerçek poz arasındaki farkı nasıl açıklarsınız?
+> Gerçek robotun dönüş katsayısı simülasyondakinden farklı çıktı mı? Bunun nedeni ne olabilir?
+> Grup arkadaşınızla anlaşamadığınız noktalar oldu mu? Olduysa bunların üstesinden gelmek için neler yaptınız?
+Notlarınız:
+:::
+
+### Öz Değerlendirme Kontrol Listesi
+
+@check Mobil robot kavramını açıklayıp tekerlekli robot türlerini karşılaştırabiliyorum.
+@check Diferansiyel sürüşlü robot üzerinde r ve L'yi gösterebiliyorum.
+@check Tekerleğin açısal hızını çevresel hıza çevirebiliyorum.
+@check Sağ ve sol tekerlek hızlarından v ve ω'yı hesaplayabiliyorum.
+@check Tekerlek hızlarına bakarak robotun düz mü gideceğini, yay mı çizeceğini, yerinde mi döneceğini söyleyebiliyorum.
+@check Dönüş yarıçapını R = v / ω ile hesaplayabiliyorum.
+@check İstenen v ve ω için tekerlek hızlarını bulabiliyorum.
+@check Bir mesafe ya da açı için hareket süresini hesaplayabiliyorum.
+@check Bir hareketi hız bölümlerine ayırıp plan hazırlayabiliyorum.
+@check Model ile ölçüm arasındaki farkı ölçüp tek bir değişkeni düzelterek ikinci testi yapabiliyorum.
+@check Güvenli hız ve tek komut kaynağı kurallarına uyuyorum.
+
+## 4. İLAVE ETKİNLİK
+
+Haftalık işini erken bitiren gruplar aşağıdaki etkinlikleri yapabilir.
+
+::: ilave İlave Etkinlik 1 | ●○○
+`sekil_surucu` düğümüne `ucgen` adlı yeni bir şekil ekleyin: Robot eşkenar bir üçgen çizsin. Üçgenin her köşesinde robotun kaç derece dönmesi gerektiğini önce kâğıt üzerinde bulun.
+İpucu: Robot üç köşede toplam 360° döner. 120° = 2π/3 rad'lık dönüşün süresi (2π/3) / ω ile hesaplanır.
+:::
+
+::: ilave İlave Etkinlik 2 | ●●○
+Komut verilen tekerlek hızlarını ölçülen tekerlek hızlarıyla karşılaştıran `teker_izleyici` adlı bir düğüm yazın. Düğüm `/cmd_vel` topic'ini ve `/joint_states` topic'ini dinlesin; saniyede bir, komuttan hesaplanan ve ölçülen sol ve sağ tekerlek hızlarını yan yana yazsın.
+İpucu: `/joint_states` mesajının tipi `sensor_msgs/msg/JointState`'tir; `sensor_msgs` paketini package.xml'e ekleyin. Komuttan tekerlek hızı 1.8'deki ters kinematikle, ölçülen tekerlek hızı da `velocity` değerleri r ile çarpılarak bulunur.
+:::
+
+::: ilave İlave Etkinlik 3 | ●●●
+`sekil_surucu` düğümüne bir `spiral` şekli ekleyin: Robot sabit doğrusal hızla giderken dönüş yarıçapı her bölümde biraz büyüsün ve robot dışa doğru açılan bir spiral çizsin.
+İpucu: Spirali çok sayıda kısa yay bölümünden oluşturun. Her bölümde R'yi biraz artırıp ω = v / R ile açısal hızı yeniden hesaplayın; plan listesini bir `for` döngüsüyle doldurabilirsiniz.
+:::
+
+::: kopru Ana Projeye Köprü — 1 saatlik proje çalışması
+Dönem projesinde robotunuz harita üzerindeki hedeflere gidecek. 9. haftada Nav2 bu işi kendisi planlayacak; ancak her plan sonunda bu hafta öğrendiğiniz v ve ω komutlarına dönüşecektir. Bu haftanın proje çalışmasında hedefe giden basit bir plan hazırlayın.
+- 2. haftada yazdığınız hedef pozlardan birini seçin ve robotun oraya "önce dön, sonra düz git" biçiminde nasıl gideceğini bölümlere ayırın.
+- Her bölümün v, ω ve süresini hesaplayın; simülasyonda `sekil_surucu`'ya benzer bir planla deneyin.
+- Robotun hedefe ne kadar yaklaştığını ölçüp `deneyap_ugv` paketinizin yedeğini alın.
+:::
+
+## Kaynakça
+
+- ros2_control. *Wheeled Mobile Robot Kinematics*. https://control.ros.org/jazzy/doc/ros2_controllers/doc/mobile_robot_kinematics.html (Erişim: 28.11.2026)
+- ros2_control. *diff_drive_controller*. https://control.ros.org/jazzy/doc/ros2_controllers/diff_drive_controller/doc/userdoc.html (Erişim: 28.11.2026)
+- Siegwart, R., Nourbakhsh, I. R., & Scaramuzza, D. (2011). *Introduction to Autonomous Mobile Robots* (2. baskı). MIT Press.
+- Lynch, K. M., & Park, F. C. (2017). *Modern Robotics: Mechanics, Planning, and Control*. Cambridge University Press.
+- Open Robotics. *Gazebo Harmonic: DiffDrive sistemi*. https://gazebosim.org/docs/harmonic (Erişim: 28.11.2026)
+- T3 Vakfı. *T3 Gemstone UGV ROS — Genel Bakış, Mimari, Simülasyon ve Kullanım Kılavuzları*. https://docs.t3gemstone.org/tr/projects/ugv-ros/overview (Erişim: 28.11.2026)
+- T3 Vakfı. *ugv-ros yazılım deposu* (`ugv_base/kinematics.py`, `ugv_description/config/robot.yaml`). https://github.com/t3gemstone/ugv-ros (Erişim: 28.11.2026)

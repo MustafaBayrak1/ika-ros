@@ -1,0 +1,847 @@
+@kicker T3 Vakfı · Deneyap Teknoloji Atölyeleri · Deneyap Uzman
+@title 2. HAFTA: Koordinat Sistemleri ve Robotun Pozu
+
+@subtitle koordinat düzlemi · konum, yönelim ve poz · dünya ve robot çerçevesi · öteleme ve döndürme · TF ve RViz2
+
+@toc
+
+##! Ön Bilgi
+
+- Öğrenciler 1. haftada ROS 2'nin düğüm, topic, mesaj, servis, parametre ve paket kavramlarını öğrenmiş, `deneyap_ugv` paketini oluşturmuştur.
+- Öğrenciler simülasyonu başlatabilir, robotu web arayüzünden ya da `ros2 topic pub` komutuyla sürebilir ve RViz2'yi açabilir.
+- Öğrenciler koordinat düzlemini, tam sayıları ve derece cinsinden açıyı matematik dersinden bilir.
+- Öğrenciler ondalıklı sayılarla dört işlem yapabilir ve hesap makinesi kullanabilir.
+
+## Haftanın Kazanımları
+
+- Öğrenciler bir koordinat sisteminin başlangıç noktası, eksenler, pozitif yönler ve birimden oluştuğunu açıklar; bir noktayı x ve y koordinatlarıyla gösterir.
+- Öğrenciler konum, yönelim ve poz kavramlarını birbirinden ayırır; bir robot pozunu (x, y, θ) biçiminde okur ve yazar.
+- Öğrenciler açıları derece ve radyan cinsinden ifade eder; saat yönünün tersini pozitif dönüş yönü olarak kullanır.
+- Öğrenciler dünya çerçevesi ile robot çerçevesini karşılaştırır; robotun önünü, arkasını, sağını ve solunu robot çerçevesine göre tanımlar.
+- Öğrenciler 0°, 90°, 180° ve 270° yönelimler için robotun gördüğü bir noktanın dünya koordinatlarını öteleme ve döndürme ile bulur.
+- Öğrenciler sensörlerin neden kendi koordinat çerçevelerine ihtiyaç duyduğunu UGV robotunun lidar ve IMU örnekleriyle açıklar.
+- Öğrenciler `map`, `odom` ve `base_link` çerçevelerini ve TF ağacını RViz2 ve komut satırı araçlarıyla inceler.
+- Öğrenciler robotun pozunu yazdıran ve robotun önündeki bir noktayı dünya çerçevesinde gösteren Python düğümleri yazar; bunları önce simülasyonda, sonra gerçek robotta dener.
+
+## Haftanın Amacı
+
+Bir robotun bir hedefe gidebilmesi için önce nerede olduğunu ve hangi yöne baktığını sayılarla ifade edebilmesi gerekir. Bu haftanın amacı, dönem boyunca kullanılacak bu ortak dili kurmaktır. Öğrenciler önce sınıfta ve kâğıt üzerinde koordinat sistemini, konum, yönelim ve poz kavramlarını, dünya ve robot çerçevelerini ve bu çerçeveler arasında basit öteleme ve döndürme işlemlerini öğrenir. Ardından aynı kavramları UGV robotunun ROS 2 yazılımında görür: Robotun `map`, `odom` ve `base_link` çerçevelerini, lidar ve IMU gibi sensörlerin çerçevelerini RViz2'de ve komut satırında inceler. Bölüm, robotun pozunu ekrana yazan ve robotun önündeki bir noktanın haritadaki yerini hesaplayan iki küçük Python düğümünün `deneyap_ugv` paketine eklenmesi ve robotun kareli bir zeminde istenen pozlara götürülmesiyle tamamlanır. Bu haftada kurulan çerçeve dili, 3. haftada robotun hareketini, 4. haftada konum tahminini ve 6. haftadan itibaren haritalama ve navigasyonu anlamanın temelidir.
+
+@label Uygulama: Kareli zeminde verilen x, y ve yön bilgisine göre robotu istenen poza yerleştirme; robotun pozunu ve gördüğü bir noktanın haritadaki yerini ROS 2 çerçeveleriyle inceleme.
+
+## Kullanılacak Malzemeler
+
+@table Tablo #malzeme — Bir grup için gerekli malzemeler | 4300,1100,4300
+| Malzeme | Adet | Açıklama |
+| Bilgisayar (ugv-ros geliştirme ortamı ve 1. haftada oluşturulan `deneyap_ugv` paketi) | 1 | Simülasyon, RViz2 ve kod yazma |
+| UGV robotu (T3 Gemstone O1 tabanlı) | 1 | Kareli zeminde gerçek robotla deneme |
+| Kareli kâğıt, cetvel, açıölçer ve renkli kalem | 1 takım | Nokta, poz ve dönüşüm çizimleri |
+| Karton kâğıt robot ve yön oku | 1 | Pozları masa üzerinde canlandırma |
+| Kâğıt bant ve şerit metre | 1 | Zemine ızgara çizme ve ölçüm yapma |
+| Proje defteri | 1 | Ölçüm ve gözlemleri kaydetme |
+@endtable
+
+::: egitmen
+Ders öncesinde zemine kâğıt bantla en az 4 × 4 hücreli, hücre kenarı 0,5 m olan bir ızgara çizin; başlangıç noktası O'yu, +x ve +y yönlerini okla işaretleyin. Robot yazılımı başladığında robotun bulunduğu yer `map` ve `odom` çerçevelerinin başlangıcı olur; bu yüzden gerçek robotu açmadan önce O noktasına, +x yönüne bakacak biçimde yerleştirin. Robot zaten açıksa robotun terminalinde `sudo systemctl restart ugv` komutuyla yazılımı yeniden başlatabilirsiniz. Ön yoklama olarak öğrencilerden kareli kâğıtta (−1, 2) noktasını ve 90° yönünü göstermelerini isteyin; gerekirse negatif sayıları ızgara üzerinde hatırlatın.
+:::
+
+## 1. GÖZLE VE UYGULA
+
+@sure Önerilen süre: 150 dk. Önce koordinat, poz ve çerçeve kavramları sınıfta ve kâğıt üzerinde incelenir; ardından aynı kavramlar UGV robotunun ROS 2 yazılımında RViz2 ve komut satırı araçlarıyla gözlenir.
+
+### 1.1. Gözle: Koordinat Sistemi Ne İşe Yarar?
+
+Bir arkadaşınıza sınıftaki bir kalemin yerini tarif ettiğinizi düşünün. "Masanın yanında" demek günlük konuşmada çoğu zaman yeterlidir; çünkü arkadaşınız neye baktığınızı görür ve eksik bilgiyi kendisi tamamlar. Bir robot için ise bu tarif belirsizdir: Hangi masa? Masanın hangi tarafı? Ne kadar uzakta? Robotun kendi sağı mı, sınıfın sağı mı? Robot bu soruları tahminle değil, sayılarla yanıtlamak zorundadır.
+
+Eğitmen bu bölümü kısa bir sınıf etkinliğiyle başlatır. Sınıfta bir başlangıç noktası seçilir ve yere iki dik eksen çizilir. Bir nesne yere konur; önce birkaç öğrenci nesnenin yerini sayı kullanmadan tarif eder, sonra aynı yer x ve y koordinatlarıyla söylenir. Ardından nesne yerinden oynatılmadan yalnızca başlangıç noktası başka bir yere taşınır ve nesnenin yeni koordinatları bulunur. Etkinlik boyunca şu sorular tartışılır:
+
+- Sözel tariflerin hangilerinde belirsizlik oluştu?
+- Başlangıç noktası değiştiğinde nesnenin fiziksel yeri değişti mi? Koordinatları neden değişti?
+- Bir koordinat tarifinin herkes tarafından aynı anlaşılması için hangi bilgilerin açıkça söylenmesi gerekir?
+
+Etkinliğin sonucu bu haftanın ana fikridir: **Aynı yer, farklı başlangıç noktalarına göre farklı sayılarla anlatılır.** Koordinatlar ancak hangi başlangıç noktasına, hangi eksenlere ve hangi birime göre verildikleri bilindiğinde anlamlıdır. Robot yazılımı da aynı sorunu çözer: Robotun haritadaki yeri, lidarın gördüğü bir engelin yeri ve robotun gideceği hedef, her biri belirli bir koordinat sistemine göre yazılır.
+
+### 1.2. Gözle: 2B Düzlemde x ve y Eksenleri ve Bir Noktanın Gösterimi
+
+Bir **koordinat sistemi** dört bilgiyle tanımlanır: bir **başlangıç noktası**, birbirine dik iki **eksen**, eksenlerin **pozitif yönleri** ve bir **uzunluk birimi**. Başlangıç noktası O harfiyle ve (0, 0) koordinatlarıyla gösterilir. Bu bölümün çizimlerinde +x ekseni sağa, +y ekseni sayfanın yukarısına doğrudur.
+
+Bir noktanın koordinatları, başlangıçtan her eksen boyunca ne kadar gidildiğini söyler. A = (2, 1) noktası, başlangıçtan +x yönünde 2 birim, +y yönünde 1 birim uzaktadır. Negatif bir değer, ilgili eksenin ters yönünü gösterir: B = (−2, 3) noktası başlangıcın solunda ve yukarısındadır. Koordinatlar her zaman önce x, sonra y olacak şekilde yazılır.
+
+@fig sekiller/h2/eski/sekil_1.png | Şekil #koordinat — 2B koordinat düzleminde üç noktanın gösterimi | 4.4
+
+Kâğıt üzerinde genellikle 1 kare = 1 birim alınır. Robotlarda ise birim her zaman bellidir: ROS 2'de uzunluklar **metre** cinsindendir. 1. haftada Twist mesajında hızın metre/saniye olduğunu gördünüz; robotun konumu da metreyle yazılır. Bir hesabın içinde santimetre ile metreyi karıştırmak, sonucu 100 kat yanlış yapar.
+
+### 1.3. Gözle: Konum, Yönelim ve Poz
+
+Robotun yerini söylemek için robotun üzerinde tek bir **referans noktası** seçilir. Bu derste referans noktası, robotun iki sürüş tekerleğinin tam ortasıdır. UGV robotunun yazılımında da robotun gövde çerçevesi `base_link` tam bu noktaya konmuştur. Bu noktanın koordinatlarına robotun **konumu** denir.
+
+Konum tek başına yeterli değildir: Aynı noktada duran iki robot farklı yönlere bakabilir. Robotun ön tarafının hangi yöne baktığını gösteren açıya **yönelim** (oryantasyon) denir ve θ (teta) harfiyle gösterilir. Konum ve yönelim birlikte yazıldığında robotun **pozu** elde edilir. 2B bir robotun pozu (x, y, θ) biçimindedir.
+
+@fig sekiller/h2/eski/sekil_2.png | Şekil #poz — Robotun pozu konum ve yönelimi birlikte gösterir: (3 m, 2 m, 40°) | 4.4
+
+Şekil #poz'deki (3 m, 2 m, 40°) pozu şunu söyler: Robotun referans noktası başlangıçtan x yönünde 3 m, y yönünde 2 m uzaktadır; robotun önü de +x ekseninden 40° dönmüştür. Robotun kendine göre pozu ise her zaman (0, 0, 0°)'dır; çünkü robot kendi çerçevesinin başlangıcındadır ve kendi önüne bakar. Bu yüzden bir pozu yazarken hangi çerçeveye göre yazıldığını da söylemek gerekir.
+
+::: hata
+Konumu poz yerine kullanmak sık yapılan bir hatadır. Bir göreve "robotu (2, 1) noktasına götür" diye yazılırsa robot oraya varabilir ama yanlış yöne bakıyor olabilir. Robotun bir sonraki hareketi baktığı yöne bağlı olduğu için kritik noktalarda her zaman x, y ve θ birlikte verilir.
+:::
+
+### 1.4. Gözle: Açılar — Derece, Radyan, Saat Yönü ve Tersi
+
+Yönelim açısı, üstten bakıldığında +x ekseninden robotun önüne doğru ölçülür. Saat yönünün tersine ölçülen açılar **pozitif**, saat yönünde ölçülenler **negatiftir**. Bu kural 1. haftadaki `angular.z` kuralıyla aynıdır: Pozitif açısal hız robotu sola, yani saat yönünün tersine döndürür.
+
+Aynı yönelim birden fazla sayıyla yazılabilir: −90° ile 270° aynı yöne, 0° ile 360° de aynı yöne bakar. Ancak bu iki durumda robotun yaptığı dönüş miktarı aynı değildir; 270° sola dönmek ile 90° sağa dönmek robotu aynı yöne getirir ama farklı hareketlerdir. Tablo #yonelimtablo dört temel yönelimi göstermektedir.
+
+@fig sekiller/h2/eski/sekil_3.png | Şekil #yonelim — Robotun dört temel yönelimi | 5.6
+
+@table Tablo #yonelimtablo — Temel yönelimler ve robotun ön yönü | 2500,2600,4600
+| Yönelim θ | Robotun ön yönü | Izgara üzerindeki anlamı |
+| 0° | +x | Robotun önü sağa bakar |
+| 90° | +y | Robotun önü yukarı bakar |
+| 180° | −x | Robotun önü sola bakar |
+| 270° ya da −90° | −y | Robotun önü aşağı bakar |
+@endtable
+
+Günlük hayatta açılar derece ile ölçülür. ROS 2 ise 1. haftada gördüğünüz REP-103 kuralına göre açıları **radyan** cinsinden kullanır. Bir tam tur 360° = 2π radyandır; buna göre 180° = π ≈ 3,14 rad ve 90° = π/2 ≈ 1,57 rad olur. Dereceyi radyana çevirmek için değer π/180 ile çarpılır, radyanı dereceye çevirmek için 180/π ile çarpılır. Bu hafta kullanacağınız `tf2_echo` aracı açıyı hem radyan hem derece olarak yazdığı için iki birimi karşılaştırmak kolaydır.
+
+::: hata
+Radyan ile dereceyi karıştırmak sık yapılan bir hatadır. Simülasyonu başlatırken robotun yönelimini 90° yapmak isteyen biri `yaw:=90` yazarsa robot 90 radyan, yani 14 tur kadar dönmüş bir yönelimle başlar. Doğrusu `yaw:=1.5708` yazmaktır. Hesap makinesiyle trigonometri yaparken de makinenin DEG ya da RAD kipinde olduğunu kontrol edin.
+:::
+
+### 1.5. Gözle: Dünya Çerçevesi ve Robot Çerçevesi — Robotun Önü, Arkası, Sağı ve Solu
+
+Konum ve yönelimleri ifade etmek için seçilen başlangıç noktası ve eksenlere **koordinat çerçevesi** denir. Bir çerçeve sabit olabilir ya da bir cisimle birlikte hareket edebilir. Bu bölümde iki çerçeve kullanılır:
+
+@term Dünya çerçevesi (W) | Ortama sabittir; robot hareket etse de yerinden oynamaz. Sınıftaki ızgara ya da robotun haritası böyle bir çerçevedir.
+
+@term Robot çerçevesi (R) | Robota bağlıdır ve robotla birlikte hareket eder. Başlangıcı robotun referans noktasındadır; +x ekseni robotun önünü, +y ekseni robotun solunu, +z ekseni yukarıyı gösterir.
+
+Robotun önü, arkası, sağı ve solu robot çerçevesine göre tanımlanır ve robot döndükçe dünya çerçevesindeki karşılıkları değişir. Robot 90° yönelimdeyken robotun önü dünyanın +y yönüne, solu ise dünyanın −x yönüne bakar. Tablo #ilerisol bu ilişkiyi dört temel yönelim için özetler.
+
+@table Tablo #ilerisol — Robot çerçevesindeki yönlerin dünya çerçevesindeki karşılıkları | 2200,2500,2500,2500
+| Yönelim θ | Robotun önü (+x_R) | Robotun solu (+y_R) | Robotun sağı (−y_R) |
+| 0° | +x_W | +y_W | −y_W |
+| 90° | +y_W | −x_W | +x_W |
+| 180° | −x_W | −y_W | +y_W |
+| 270° | −y_W | +x_W | −x_W |
+@endtable
+
+@fig sekiller/h2/eski/sekil_4.png | Şekil #cerceve — Aynı P noktası dünya ve robot çerçevelerinde farklı koordinatlarla ifade edilir | 4.6
+
+Şekil #cerceve'de P noktası fiziksel olarak tek bir yerdedir; ancak dünya çerçevesinin ve robot çerçevesinin başlangıçları ve eksenleri farklı olduğu için P'nin sayısal koordinatları iki çerçevede farklıdır. Bu, 1.1'deki sınıf etkinliğinde gördüğünüz durumun aynısıdır.
+
+::: hata
+Robotun sağı ile sayfanın sağını karıştırmak sık yapılan bir hatadır. Robot size doğru geliyorsa robotun solu sizin sağınızdadır. Bir talimatta "sağa dön" ya da "sol tarafta" gibi ifadeler kullanılıyorsa hangi çerçeveye göre söylendiği açıkça belirtilmelidir.
+:::
+
+### 1.6. Gözle: Robotun Gördüğü Noktayı Haritada Göstermek — Öteleme ve Döndürme
+
+Robotun sensörleri bir engeli robota göre ölçer: "Engel benim 2 m önümde." Haritaya engeli işaretlemek için ise engelin dünya çerçevesindeki koordinatları gerekir. Bir noktanın koordinatlarını bir çerçeveden diğerine aktarmaya **dönüşüm** denir. Dönüşüm noktayı hareket ettirmez; aynı noktayı başka bir çerçevenin diliyle yeniden yazar.
+
+**Yalnızca öteleme.** Robotun yönelimi 0° ise robotun ekseni ile dünyanın eksenleri aynı yöne bakar. Bu durumda robot çerçevesindeki bir noktanın dünya koordinatlarını bulmak için robotun konumunu eklemek yeterlidir. Robotun dünya çerçevesindeki pozu (x₀, y₀, 0°) ve noktanın robot çerçevesindeki koordinatları (x_R, y_R) ise noktanın dünya koordinatları x_W = x₀ + x_R ve y_W = y₀ + y_R olur.
+
+@label Örnek 1: Robotun pozu (3 m, 2 m, 0°), kutunun robot çerçevesindeki konumu (2 m, 0 m) olsun. Kutunun dünya koordinatları x_W = 3 + 2 = 5 m ve y_W = 2 + 0 = 2 m olur.
+
+**Döndürme ve öteleme.** Robot dönmüşse robotun önü artık dünyanın +x yönünde değildir. Bu durumda önce noktanın robot çerçevesindeki yer değiştirmesi robotun yönelimi kadar döndürülür, sonra robotun konumu eklenir. Temel yönelimlerde döndürmenin sonucu Tablo #donusum'den okunabilir.
+
+@table Tablo #donusum — Temel yönelimlerde robot çerçevesinden dünya çerçevesine dönüşüm | 2400,3200,4100
+| Robotun yönelimi θ | Döndürülmüş yer değiştirme | Noktanın dünya koordinatları |
+| 0° | (x_R, y_R) | (x₀ + x_R, y₀ + y_R) |
+| 90° | (−y_R, x_R) | (x₀ − y_R, y₀ + x_R) |
+| 180° | (−x_R, −y_R) | (x₀ − x_R, y₀ − y_R) |
+| 270° ya da −90° | (y_R, −x_R) | (x₀ + y_R, y₀ − x_R) |
+@endtable
+
+@label Örnek 2: Robotun pozu (3 m, 2 m, 90°) ve robotun 2 m önündeki kutu robot çerçevesinde (2 m, 0 m) olsun. Robotun önü dünyanın +y yönüne baktığı için tablodaki 90° satırından kutunun dünya koordinatları (3 − 0, 2 + 2) = (3 m, 4 m) bulunur.
+
+@label Örnek 3: Robot (4, 2, 90°) pozunda, bir nesne robot çerçevesinde (2, 1) noktasında, yani robotun 2 birim önünde ve 1 birim solunda olsun. (2, 1) yer değiştirmesi 90° döndürülünce (−1, 2) olur; robotun konumu eklenince nesnenin dünya koordinatları (4 − 1, 2 + 2) = (3, 4) bulunur. Kontrol için kâğıt robotu (4, 2) noktasına yukarı bakacak biçimde koyun: Nesne robotun 2 birim önünde ve 1 birim solunda mı?
+
+Dönüşüm ters yönde de yapılabilir. Robot aynı pozdayken dünya çerçevesindeki (3, 4) noktasının robota göre nerede olduğunu bulmak için önce robotun konumu çıkarılır: (3 − 4, 4 − 2) = (−1, 2). Sonra bu yer değiştirme 90° saat yönünde geri döndürülür ve (2, 1) elde edilir. Robotun yönelimi sıfır değilse yalnızca konumu çıkarmak yeterli değildir; döndürme adımı unutulmamalıdır.
+
+::: bilgi İleri düzey: Her açı için dönüşüm
+Temel açılar dışındaki yönelimler için döndürme sinüs ve kosinüsle yapılır. Aşağıdaki bağıntılar, θ = 0°, 90°, 180° ve 270° için Tablo #donusum ile aynı sonucu verir. Bu bağıntıyı ezberlemeniz gerekmez; 2.4'te yazacağınız düğüm bilgisayara bu hesabı her açı için yaptırır. Sinüs ve kosinüs fonksiyonları Python'da radyan cinsinden açıyla çalışır.
+:::
+
+@fig sekiller/h2/eski/sekil_5.png | Şekil #formul — Robot çerçevesinden dünya çerçevesine genel 2B dönüşüm | 3.6
+
+### 1.7. Gözle: Sensör Çerçeveleri — Lidar Neden Kendi Çerçevesine İhtiyaç Duyar?
+
+Bir sensör ölçümünü kendi bulunduğu yere ve kendi baktığı yöne göre yapar. Lidar, döner başlığının merkezinden bir engele olan uzaklığı ve o engelin hangi açıda olduğunu ölçer; robotun referans noktasını bilmez. Bu ölçümü robota ya da haritaya göre kullanabilmek için sensörün robot üzerinde nereye ve hangi yöne bakacak biçimde takıldığının bilinmesi gerekir. Bu yüzden her sensörün kendi **sensör çerçevesi** vardır.
+
+UGV robotunda bunun gerçek bir örneği vardır. Robotun lidarı `base_link`'in 1 cm önüne ve 12 cm yukarısına, ama **180° dönük** takılmıştır. Lidarın kendi 0° yönü robotun arkasını gösterir. Bu yüzden robotun tam önündeki bir kutu, lidarın ölçümlerinde (`/scan` topic'inde) 0°'de değil, yaklaşık ±180°'de görünür. Yazılım bu montajı bildiği için lidar noktalarını robotun etrafına doğru yerleştirir; montaj bilgisi yanlış olsaydı harita ters dönmüş çizilirdi.
+
+@fig sekiller/h2/sensor_cerceveleri.png | Şekil #sensor — UGV robotunun gövde ve sensör çerçeveleri | 6.3
+
+Robotun IMU'su da T3 Gemstone O1 kartının üzerinde ters takılmıştır: IMU'nun z ekseni aşağı bakar. Bu yüzden robot sola dönerken IMU'nun ölçtüğü dönüş hızı eksi işaretli görünür. Çizgi sensörü ise `base_link`'in 12 cm önünde, zemine yakın durur; robot çizgiyi tekerleklerin hizasında değil, biraz önünde görür.
+
+Bu montaj bilgileri robotun `ugv_description` paketindeki `robot.yaml` dosyasında yazılıdır. Aynı dosya robotun tekerlek yarıçapını ve tekerlekler arası mesafeyi de tutar; bunları 3. haftada kullanacaksınız. `robot_state_publisher` düğümü bu bilgileri okuyup sensör çerçevelerini yayınlar.
+
+::: not
+Bir sensör robot üzerinde başka bir yere taşınırsa ya da farklı yöne çevrilirse `robot.yaml` dosyası da güncellenmelidir. Aksi halde robot, sensörün gördüğü engelleri yanlış yerde sanar; 6. haftada çıkaracağınız harita da bozulur.
+:::
+
+### 1.8. Gözle: map, odom ve base_link — TF Ağacı
+
+Robot yazılımında çok sayıda çerçeve vardır ve her birinin diğerlerine göre nerede olduğu sürekli bilinmelidir. ROS 2'de bu işi **TF** (transform, dönüşüm) sistemi yapar. TF, çerçeveleri bir aile ağacı gibi birbirine bağlar: Her çerçevenin bir ebeveyni vardır ve her bağlantı, çocuk çerçevenin ebeveynine göre nerede olduğunu ve nasıl döndüğünü söyler. Bu bağlantıları zincir gibi izleyerek herhangi iki çerçeve arasındaki dönüşüm bulunabilir; örneğin lidarın gördüğü bir nokta önce `base_link`'e, oradan `odom`'a ve `map`'e taşınır. Şekil #tfagaci, UGV robotunun TF ağacını ve her bağlantıyı hangi düğümün yayınladığını gösterir.
+
+@fig sekiller/h2/tf_agaci.png | Şekil #tfagaci — UGV robotunun TF ağacı ve bağlantıları yayınlayan düğümler | 6.3
+
+@table Tablo #cerceveler — UGV robotunun temel çerçeveleri | 1700,3000,2600,2400
+| Çerçeve | Anlamı | Kim yayınlar? | Dikkat edilecek nokta |
+| `map` | Haritaya sabit çerçeve | `slam_toolbox` | Konum haritaya göre düzeltildiğinde küçük sıçramalar görülebilir. |
+| `odom` | Robotun başladığı yerde kurulan yerel çerçeve | `ekf_filter_node` | Kesintisizdir ama zamanla yavaşça kayabilir. |
+| `base_link` | Robotun gövdesi; iki tekerleğin ortası | (robotla hareket eder) | Robotun bütün parçaları buna göre tanımlanır. |
+| `lidar_link`, `imu_link`, `line_sensor_link` | Sensör çerçeveleri | `robot_state_publisher` | Sabittir; değerleri `robot.yaml` dosyasındadır. |
+@endtable
+
+`map` ve `odom` çerçeveleri sınıfın bir köşesinde ya da Gazebo dünyasının ortasında değil, **robot yazılımının başladığı anda robotun bulunduğu yerde** kurulur. Robot başladığı anda `map` ve `odom` çerçevelerinin başlangıcı robotun referans noktasıyla çakışır ve +x eksenleri robotun önüne bakar. Robot hareket ettikçe `base_link` bu çerçevelere göre yer değiştirir. Bu durumu 1.12'de simülasyonda kendiniz göreceksiniz.
+
+`odom` çerçevesindeki poz, tekerleklerin dönüşü ve IMU'nun ölçtüğü dönüş hızı birleştirilerek tahmin edilir. Bu tahmin kesintisizdir; robot zıplamadan, düzgün bir yol izler. Ancak tekerlekler kaydıkça küçük hatalar birikir ve tahmin zamanla gerçek konumdan uzaklaşabilir; bunu 4. haftada inceleyeceksiniz. `map` çerçevesi ise lidarın gördüklerini haritayla karşılaştırarak bu kaymayı düzeltir; 6. haftada haritalamayla birlikte ele alınacaktır.
+
+::: bilgi
+Gazebo'nun da kendi dünya koordinatları vardır; ancak bu koordinatlar yalnızca simülasyonda bulunur ve robot yazılımı bunları görmez. Gerçek robotta da bir "sınıf koordinat sistemi" yoktur; robot her şeyi kendi kurduğu `map` ve `odom` çerçevelerine göre bilir.
+:::
+
+### 1.9. Uygula: Kâğıt Üzerinde Noktalar, Pozlar ve Dönüşümler
+
+Bu adımda koordinat, poz ve dönüşüm bilgilerini kareli kâğıt ve kâğıt robotla uygulayacaksınız. Her çizimde başlangıç noktasını, eksenlerin pozitif yönlerini ve birimi göstermeyi unutmayın. Sonuçları kâğıt robotu ilgili poza koyup gözle kontrol edin.
+
+::: yonerge Uygula — Yönerge 1: Noktaları, pozları ve dönüşümleri kâğıt üzerinde bul | 30 dk
+Düzenek: Kareli kâğıt, cetvel, açıölçer, renkli kalem, kâğıt robot
+1. Kareli kâğıda O(0, 0) noktasını ve eksenlerin pozitif yönlerini çizin; Tablo #noktalar'daki noktaları işaretleyin ve her noktanın hangi bölgede ya da hangi eksen üzerinde olduğunu tabloya yazın.
+2. A noktasından C noktasına koordinat değişimlerini hesaplayın: Δx = x_C − x_A ve Δy = y_C − y_A. Δ (delta) "değişim" anlamındadır.
+3. Eksen yönleri ve birim değişmeden başlangıç noktası eski çerçevedeki (1, 1) noktasına taşınırsa A'nın yeni koordinatlarının ne olacağını bulun.
+4. Tablo #pozlar'daki her robot için referans noktasını verilen yere koyun ve ön yönünü bir okla çizin.
+5. R1 ile aynı konumda fakat ters yöne bakan robotun pozunu yazın. R2 yönelimini değiştirmeden +y yönünde 2 birim giderse yeni pozunu yazın.
+6. Tablo #donusumsoru'daki her nesnenin dünya koordinatlarını Tablo #donusum'yi kullanarak bulun. Beşinci soruyu ters dönüşümle kontrol edin.
+Çıktı: Noktaların, pozların ve dönüşüm sonuçlarının bulunduğu çizim sayfası.
+Kabul:
+- [ ] Her çizimde başlangıç noktası, eksen yönleri ve birim gösterilmiş.
+- [ ] Pozlarda robotun ön yönü okla doğru gösterilmiş.
+- [ ] Beş dönüşüm sonucu kâğıt robotla kontrol edilmiş.
+:::
+
+@table Tablo #noktalar — İşaretlenecek noktalar | 2400,3300,4000
+| Nokta | Koordinat | Bulunduğu bölge veya eksen |
+| A | (3, 2) |  |
+| B | (−1, 4) |  |
+| C | (−3, −2) |  |
+| D | (0, 3) |  |
+| E | (4, 0) |  |
+@endtable
+
+@table Tablo #pozlar — Çizilecek robot pozları | 2400,3300,4000
+| Robot | Poz | Çizimin kontrolü |
+| R1 | (1, 2, 0°) |  |
+| R2 | (3, 1, 90°) |  |
+| R3 | (−2, 2, 180°) |  |
+| R4 | (0, −2, 270°) |  |
+@endtable
+
+@table Tablo #donusumsoru — Robot çerçevesinden dünya çerçevesine dönüşüm soruları | 900,5800,3000
+| No | Verilenler | Nesnenin dünya koordinatı |
+| 1 | Robot (2, 1, 0°), nesne robotun 3 birim önünde |  |
+| 2 | Robot (2, 1, 90°), nesne robotun 3 birim önünde |  |
+| 3 | Robot (5, 4, 180°), nesne robotun 2 birim önünde |  |
+| 4 | Robot (1, 3, 270°), nesne robotun 1 birim önünde |  |
+| 5 | Robot (4, 2, 90°), nesne robotun 2 birim önünde ve 1 birim solunda |  |
+@endtable
+
+::: egitmen Eğitmen için: Yönerge 1'in yanıtları
+A I. bölgede, B II. bölgede, C III. bölgededir; D +y ekseni, E +x ekseni üzerindedir. A'dan C'ye Δx = −3 − 3 = −6 ve Δy = −2 − 2 = −4 birimdir. Başlangıç (1, 1)'e taşınınca A'nın yeni koordinatları (2, 1) olur. R1 ile aynı konumda ters yöne bakan robotun pozu (1, 2, 180°); R2'nin yeni pozu (3, 3, 90°) olur. Dönüşüm soruları sırasıyla (5, 1), (2, 4), (3, 4), (1, 2) ve (3, 4) sonucunu verir. Beşinci soruda ters dönüşüm: (3, 4) − (4, 2) = (−1, 2); bu yer değiştirme 90° saat yönünde döndürülünce (2, 1) bulunur.
+:::
+
+### 1.10. Uygula: RViz2'de Çerçeveleri ve Robot Pozunu İncele
+
+1. haftada RViz2'de Fixed Frame olarak `odom` seçmiştiniz; artık bunun ne anlama geldiğini biliyorsunuz: RViz2 bütün verileri `odom` çerçevesine göre çizer. Bu adımda RViz2'nin **TF** görüntüsüyle robotun çerçevelerini eksenleri ve adlarıyla göreceksiniz. RViz2'de eksenler renklerle gösterilir: **kırmızı x**, **yeşil y**, **mavi z**. Bunu "RGB = xyz" diye hatırlayabilirsiniz.
+
+::: yonerge Uygula — Yönerge 2: RViz2'de çerçeveleri incele | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. Geliştirme ortamında ROS_DOMAIN_ID ayarını yapın ve `task sim` komutuyla simülasyonu başlatın.
+2. Yeni bir terminalde `rviz2` komutunu çalıştırın; Fixed Frame değerini `odom` yapın.
+3. Add → By display type sekmesinden **TF** görüntüsünü ekleyin. TF'nin altındaki Frames listesinde `odom`, `base_link` ve `lidar_link` dışındaki çerçevelerin işaretini kaldırın; Show Names seçeneğinin açık olduğunu kontrol edin.
+4. 1. haftadaki gibi RobotModel ve LaserScan görüntülerini de ekleyin.
+5. Web arayüzünde Speed değerini 0.1 m/s'ye düşürün ve robotu biraz ileri sürüp sola döndürün. `base_link` eksenlerinin `odom`'a göre nasıl hareket ettiğini gözleyin.
+6. Robotu yakından inceleyin: `base_link` ile `lidar_link`'in kırmızı x eksenleri hangi yönlere bakıyor? Gözleminizi 1.7 ile karşılaştırın.
+7. Fixed Frame değerini önce `map`, sonra `base_link` yapın. `base_link` seçiliyken robot ekranda dururken çevrenin döndüğünü gözleyin ve bunun nedenini açıklayın.
+Çıktı: Çerçevelerin eksenleri ve adlarıyla göründüğü RViz2 ekranı ve gözlem notları.
+Kabul:
+- [ ] TF görüntüsünde `odom`, `base_link` ve `lidar_link` adlarıyla görünüyor.
+- [ ] Lidarın x ekseninin robotun arkasına baktığı fark edilmiş.
+- [ ] Fixed Frame değiştirilince robotun gerçekte yer değiştirmediği açıklanabiliyor.
+:::
+
+@fig sekiller/h2/rviz_lidar.png | Şekil #rvizlidar — RViz2'de base_link ve lidar_link: lidarın kırmızı x ekseni robotun arkasına bakar | 4.6
+
+::: not
+Fixed Frame değiştirmek robotu ya da verileri değiştirmez; yalnızca ekranın neye göre çizileceğini seçer. Bir tren penceresinden bakarken trenin durduğunu, dışarının ise geçtiğini hissetmek gibidir. RViz2'de bir görüntünün yanında hata işareti çıkarsa Fixed Frame olarak yayınlanmayan bir çerçeve seçilmiş olabilir.
+:::
+
+### 1.11. Uygula: Çerçeveler Arasındaki Dönüşümü Komut Satırından Oku
+
+RViz2 çerçeveleri görmenin en kolay yoludur; sayıları okumak için ise komut satırı araçları kullanılır. `tf2_echo` aracı iki çerçeve arasındaki dönüşümü saniyede bir ekrana yazar. Aşağıdaki komut, robotun `map` çerçevesindeki pozunu gösterir:
+
+::: kod
+ros2 run tf2_ros tf2_echo map base_link
+:::
+
+Komuttaki ilk çerçeve referans alınan çerçeve, ikinci çerçeve ise yeri sorulan çerçevedir. Çıktıdaki `Translation` satırı konumu (x, y, z) metre cinsinden verir. Yönelim üç farklı biçimde yazılır: `Quaternion` satırı ROS'un yönelimi sakladığı dört sayılık biçimdir; `RPY (radian)` ve `RPY (degree)` satırları ise sırasıyla x, y ve z eksenleri etrafındaki dönüşleri gösterir. Yerde hareket eden bir robot için yalnızca son sayı, yani z ekseni etrafındaki dönüş önemlidir; bu sayı robotun yönelimi θ'dır.
+
+@fig sekiller/h2/tf2_echo.png | Şekil #tfecho — tf2_echo çıktısı: robot map çerçevesinde (1,00 m; 0,00 m) noktasında ve yönelimi yaklaşık 104° | 5.8
+
+Aynı araçla bir sensörün robota göre nerede olduğu da okunabilir. `ros2 run tf2_ros tf2_echo base_link lidar_link` komutu, 1.7'de anlatılan lidar montajını sayılarla gösterir: Lidar `base_link`'in 0,01 m önünde ve 0,12 m yukarısındadır, yönelimi de yaklaşık 179°'dir.
+
+@fig sekiller/h2/tf2_echo_lidar.png | Şekil #tfecholidar — Lidarın base_link'e göre konumu ve yaklaşık 179°'lik dönüşü | 5.8
+
+`view_frames` aracı ise TF ağacının tamamını birkaç saniye dinleyip bir PDF dosyasına çizer. Dosya, komutun çalıştırıldığı klasörde `frames_` ile başlayan bir adla oluşur. Robot yazılımı da robotun pozunu web arayüzü için ayrıca `/ugv/robot_pose` topic'inde yayınlar; bu topic'in mesaj tipi `geometry_msgs/msg/PoseStamped`'dir ve `header.frame_id` alanı pozun hangi çerçevede yazıldığını söyler.
+
+@fig sekiller/h2/view_frames.png | Şekil #viewframes — view_frames aracının simülasyonda çizdiği TF ağacı (bağlantı bilgileri kısaltılmıştır) | 6.4
+
+PDF'te her bağlantının üzerinde, o dönüşümün saniyede kaç kez yayınlandığı (`Average rate`) gibi bilgiler yazar; Şekil #viewframes'te yalnızca bu sıklıklar bırakılmıştır. "sabit" yazan bağlantılar hiç değişmeyen montaj bilgileridir. Tekerleklerin bağlantısı ise tekerlekler döndükçe değiştiği için sürekli yayınlanır.
+
+::: yonerge Uygula — Yönerge 3: TF dönüşümlerini komut satırından oku | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. `ros2 run tf2_ros tf2_echo map base_link` komutunu çalıştırın; robotun konumunu ve yönelimini derece cinsinden okuyun. Ctrl+C ile durdurun.
+2. Robotu web arayüzüyle yaklaşık 90° sola döndürün ve komutu yeniden çalıştırın; RPY (degree) satırının son sayısının nasıl değiştiğini yazın.
+3. `ros2 run tf2_ros tf2_echo base_link lidar_link` komutuyla lidarın montaj konumunu ve açısını okuyun. Robot hareket ederken bu değerlerin değişip değişmediğini kontrol edin.
+4. `ros2 run tf2_ros tf2_echo map odom` komutuyla `map` ile `odom` arasındaki farkı okuyun.
+5. `cd /home/workdir` klasöründe `ros2 run tf2_tools view_frames` komutunu çalıştırın; oluşan `frames_...pdf` dosyasını bilgisayarınızın ugv-ros klasöründen açın ve ağacı Şekil #tfagaci ile karşılaştırın.
+6. `ros2 topic echo /ugv/robot_pose --once` komutuyla pozu bir de bu topic'ten okuyun; `frame_id` alanını not edin.
+Çıktı: Robotun iki farklı pozdaki konum ve yönelim değerleri, lidarın montaj bilgileri ve TF ağacının PDF çizimi.
+Kabul:
+- [ ] `tf2_echo` çıktısından konum ve yönelim doğru okunmuş.
+- [ ] Lidarın robota göre konumunun robot hareket ederken değişmediği gözlenmiş.
+- [ ] `/ugv/robot_pose` mesajının hangi çerçevede yazıldığı belirlenmiş.
+:::
+
+::: ipucu
+`tf2_echo` çalıştırıldığında ilk satırda `frame does not exist` uyarısı görebilirsiniz. Araç, TF mesajlarını dinlemeye yeni başladığı için ilk anda çerçeveleri tanımaz; bir saniye sonra değerler gelmeye başlar.
+:::
+
+### 1.12. Uygula: Aynı Robot, Farklı Çerçeveler — Robotu İstenen Poza Koy
+
+Simülasyon başlatılırken robotun Gazebo dünyasındaki başlangıç pozu `x`, `y` ve `yaw` argümanlarıyla seçilebilir; `yaw` robotun yönelimidir ve radyan cinsinden yazılır. Aşağıdaki iki komut robotu Gazebo dünyasında (−1 m, −1 m) noktasına, +y yönüne (90° = 1,5708 rad) bakacak biçimde koyar:
+
+::: kod
+task sim -- x:=-1.0 y:=-1.0 yaw:=1.5708
+ros2 launch ugv_simulation sim.launch.py x:=-1.0 y:=-1.0 yaw:=1.5708
+:::
+
+Robotun Gazebo dünyasındaki gerçek pozu `gz model -m ugv -p` komutuyla okunur; bu komut konumu metre, yönelimi radyan olarak yazar. Robotun kendi yazılımındaki pozu ise `/ugv/robot_pose` topic'inden ya da `tf2_echo map base_link` komutundan okunur. İki pozu karşılaştırdığınızda önemli bir fark görürsünüz: Gazebo robotu (−1, −1, 90°) pozunda gösterirken robotun `map` çerçevesindeki pozu (0, 0, 0°)'dır. Çünkü 1.8'de gördüğünüz gibi `map` çerçevesi robotun başladığı yerde, robotun önü +x olacak biçimde kurulur.
+
+@fig sekiller/h2/gazebo_map.png | Şekil #gazebomap — Aynı hareket iki çerçevede: robot Gazebo'da +y yönünde, map'te +x yönünde 1 m ilerler | 6.3
+
+Robot 1 m ileri sürüldüğünde Gazebo robotu (−1, 0, 90°) pozunda, robotun yazılımı ise (1, 0, 0°) pozunda gösterir. Bu iki sonuç birbiriyle çelişmez; aynı hareket iki farklı çerçevenin diliyle yazılmıştır. Hatta biri diğerinden 1.6'daki yöntemle hesaplanabilir: `map` çerçevesinin başlangıcı Gazebo dünyasında (−1, −1) noktasında ve 90° dönüktür. `map`'teki (1, 0) noktası Tablo #donusum'deki 90° satırıyla Gazebo dünyasına aktarılırsa (−1 − 0, −1 + 1) = (−1, 0) bulunur.
+
+::: yonerge Uygula — Yönerge 4: Robotu istenen poza koy ve iki çerçeveyi karşılaştır | 20 dk
+Düzenek: Geliştirme ortamı kurulu bilgisayar
+1. Çalışan simülasyonu kapatın ve yukarıdaki komutla robotu Gazebo'da (−1, −1, 90°) pozunda başlatın.
+2. Yeni bir terminalde `gz model -m ugv -p` komutuyla robotun Gazebo'daki pozunu, `ros2 topic echo /ugv/robot_pose --once` komutuyla robotun `map`'teki pozunu okuyun ve iki pozu karşılaştırın.
+3. Robotu `ros2 topic pub --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist "{linear: {x: 0.2}}"` komutuyla yaklaşık 5 saniye sürüp Ctrl+C ile durdurun.
+4. İki pozu yeniden okuyun. Robot Gazebo'da hangi eksen boyunca, `map`'te hangi eksen boyunca ilerledi?
+5. `map`'te okuduğunuz konumu Tablo #donusum ile Gazebo dünyasına aktarın; sonucu `gz model` çıktısıyla karşılaştırın.
+6. Grubunuzdaki her öğrenci farklı bir başlangıç pozu seçsin (örneğin `yaw:=3.1416`) ve aynı deneyi tekrarlasın.
+Çıktı: İki başlangıç pozu için Gazebo ve `map` pozlarını karşılaştıran bir tablo.
+Kabul:
+- [ ] Robot istenen başlangıç pozunda başlatılmış.
+- [ ] `map` çerçevesindeki başlangıç pozunun neden (0, 0, 0°) olduğu açıklanabiliyor.
+- [ ] `map`'teki konum dönüşümle Gazebo koordinatlarına doğru aktarılmış.
+:::
+
+::: not
+Robot döndükten sonra robotun kendi poz tahmini ile Gazebo'nun gösterdiği gerçek poz arasında birkaç derecelik fark görebilirsiniz. Robotun kendi hareketini tahmin etmesi ve bu tahminin neden zamanla hata biriktirdiği 4. haftanın konusudur.
+:::
+
+## 2. TASARLA VE ÜRET
+
+@sure Önerilen süre: 70 dk. Artık robotun çerçevelerini tanıyorsunuz. Şimdi bir poz görevi tasarlayacak, robotun pozunu ve gördüğü bir noktayı hesaplayan iki düğüm yazacak ve robotu önce simülasyonda, sonra gerçek robotta istenen pozlara götüreceksiniz.
+
+### 2.1. Tasarla: Kareli Zeminde Poz Görevi
+
+Bir teslimat robotunun depoda başlangıç noktasından hedef istasyona gitmesi isteniyor. Robotun görevi "ilerle" ve "dön" gibi belirsiz sözlerle değil, açıkça tanımlanmış pozlarla anlatılmalıdır. Grubunuz başka bir grubun hiç soru sormadan uygulayabileceği bir poz görevi tasarlayacaktır.
+
+Görev `map` çerçevesinde yazılır. Robot yazılımı başladığında robot `map`'in başlangıcında ve +x yönüne bakarak durduğu için görevin başlangıç pozu her zaman (0, 0, 0°)'dır. Simülasyonda 1 m'lik, gerçek robotta 0,5 m'lik ızgara kullanılır. Tasarımınız şu ölçütleri karşılamalıdır:
+
+- Başlangıç noktası, +x ve +y yönleri ve birim çizimde açıkça gösterilir; başlangıç pozu (0, 0, 0°) olur.
+- Görev en az iki ara poz, en az bir 90° dönüş ve bir hedef pozu içerir; her poz (x, y, θ) biçiminde yazılır.
+- Haritada robotun geçmemesi gereken en az bir engel alanı bulunur; robotun gövdesi dönerken bile engele değmemelidir.
+- Bir ara pozda robotun önündeki bir Q noktası seçilir; Q'nun hem robot çerçevesindeki hem dünya çerçevesindeki koordinatları yazılır. Bu nokta 2.4'te kullanılacaktır.
+- Talimatlarda "sağ", "sol" gibi sözcükler kullanılıyorsa hangi çerçeveye göre söylendiği belirtilir.
+
+@fig sekiller/h2/gorev_haritasi.png | Şekil #gorev — Örnek poz görevi: engelin çevresinden dolaşan rota ve P3 pozunda seçilen Q noktası | 5.4
+
+Şekil #gorev'deki örnekte robot P0 (0; 0; 0°) pozundan başlar, 1 m ilerleyip P1 (1; 0; 0°) pozuna gelir, yerinde 90° sola dönerek P2 (1; 0; 90°) pozunu alır, sonra P3 (1; 1; 90°), P4 (1; 1; 0°) ve hedef P5 (2; 1; 0°) pozlarına gider. Dikkat edin: Yerinde dönüşte x ve y değişmez, yalnızca θ değişir; düz ilerlemede ise θ sabit kalır. P3 pozunda robotun 1 m önündeki Q noktası robot çerçevesinde (1, 0), dünya çerçevesinde ise Tablo #donusum'nin 90° satırına göre (1 − 0, 1 + 1) = (1, 2) noktasıdır. Grubunuz bu örnekten farklı bir görev tasarlamalıdır.
+
+@table Tablo #gorevformu — Görev tasarım formu | 3600,6100
+| Tasarım öğesi | Grubun kararı |
+| Görev adı ve kısa senaryo |  |
+| Birim ve hücre kenarı |  |
+| Başlangıç pozu | (0, 0, 0°) |
+| Ara pozlar (x, y, θ) |  |
+| Hedef pozu (x, y, θ) |  |
+| Engel alanı (x ve y aralıkları) |  |
+| Q noktası: hangi pozda, robot çerçevesinde (ileri, sol) |  |
+| Q noktasının dünya koordinatları |  |
+@endtable
+
+### 2.2. Üret: Robotun Pozunu Yazdıran Düğüm
+
+İlk düğüm robotun pozunu saniyede bir kez ekrana yazacak. Robotun pozu `/ugv/robot_pose` topic'inde saniyede 10 kez yayınlanır. Bu topic'i robot yazılımındaki `robot_pose_node` düğümü, TF ağacından `map` ile `base_link` arasındaki dönüşümü okuyarak hazırlar; yani 1.11'de `tf2_echo map base_link` ile gördüğünüz değerin aynısıdır. Mesaj tipi `geometry_msgs/msg/PoseStamped` olduğu için önce paketinize bu mesaj paketini bağımlılık olarak ekleyin. package.xml dosyasındaki `<depend>` satırlarının altına şu satırı yazın:
+
+::: kod
+  <depend>geometry_msgs</depend>
+:::
+
+Düğümün dosyası paketin iç klasöründe `poz_izleyici.py` adıyla oluşturulur. Dosya, kütüphanelerin içe aktarılması ve yönelimi açıya çeviren küçük bir fonksiyonla başlar.
+
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PoseStamped
+
+
+def yonelim_derece(q):
+    """Yönelimi (quaternion) 0 ile 359 arasında, tam sayı derece cinsinden açıya çevirir."""
+    teta = math.atan2(2 * q.w * q.z, 1 - 2 * q.z * q.z)  # radyan, -pi ile pi arası
+    return round(math.degrees(teta)) % 360
+:::
+
+ROS yönelimi dört sayıdan oluşan bir **quaternion** biçiminde saklar; `tf2_echo` çıktısındaki `Quaternion` satırı bu dört sayıdır. Yerde hareket eden bir robotta bu sayılardan yalnızca `z` ve `w` sıfırdan farklıdır. `yonelim_derece` fonksiyonu bu iki sayıdan robotun yönelim açısını hesaplar. İçindeki formülü ezberlemeniz gerekmez; fonksiyonun ne yaptığını bilmeniz yeterlidir. `math.degrees` radyanı dereceye çevirir; `% 360` işlemi de −90° gibi eksi açıları 270° biçimine getirir, böylece açılar Tablo #yonelimtablo'daki gibi 0 ile 359 arasında yazılır.
+
+::: kod
+class PozIzleyici(Node):
+    """Robotun pozunu /ugv/robot_pose topic'inden okur, saniyede bir ekrana yazar."""
+
+    def __init__(self):
+        super().__init__('poz_izleyici')
+        self.abone = self.create_subscription(
+            PoseStamped, '/ugv/robot_pose', self.poz_geldi, 10)
+        self.zamanlayici = self.create_timer(1.0, self.yazdir)
+        self.son_poz = None
+        self.get_logger().info('/ugv/robot_pose dinleniyor...')
+
+    def poz_geldi(self, mesaj):
+        # Mesajlar saniyede 10 kez gelir; yalnızca son mesaj saklanır
+        self.son_poz = mesaj
+:::
+
+Düğüm 1. haftada tanıdığınız iki parçayı birlikte kullanır: Bir abone her gelen poz mesajını `son_poz` değişkenine kaydeder, bir zamanlayıcı da saniyede bir `yazdir` fonksiyonunu çağırır. Böylece saniyede 10 gelen mesajın hepsi ekrana yazılmaz, ekran okunabilir kalır. `son_poz` başlangıçta `None`'dır, yani henüz hiçbir mesaj gelmemiştir.
+
+::: kod
+    def yazdir(self):
+        if self.son_poz is None:
+            return
+        p = self.son_poz.pose.position
+        teta = yonelim_derece(self.son_poz.pose.orientation)
+        cerceve = self.son_poz.header.frame_id
+        self.get_logger().info(
+            f'Poz ({cerceve}): x = {p.x:.2f} m, y = {p.y:.2f} m, teta = {teta} derece')
+:::
+
+`PoseStamped` mesajında konum `pose.position`, yönelim `pose.orientation`, çerçevenin adı ise `header.frame_id` alanındadır. `{p.x:.2f}` yazımı sayıyı virgülden sonra iki basamakla, yani santimetre duyarlılığında yazar. Dosyanın sonuna 1. haftadaki düğümlerinizle aynı `main` fonksiyonu eklenir; tek fark `dugum = PozIzleyici()` satırıdır. setup.py'deki `entry_points` bölümüne de şu satır eklenir:
+
+::: kod
+            'poz_izleyici = deneyap_ugv.poz_izleyici:main',
+:::
+
+::: yonerge Üret — Yönerge 5: Poz izleyici düğümünü yaz ve çalıştır | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. package.xml'e `geometry_msgs` bağımlılığını ekleyin.
+2. `poz_izleyici.py` dosyasını oluşturup bu bölümdeki parçaları ve `main` fonksiyonunu yazın; setup.py'ye düğümün satırını ekleyin.
+3. `cd /home/workdir` klasöründe paketi `colcon build --symlink-install --packages-select deneyap_ugv` ile derleyin ve `source install/setup.bash` komutunu çalıştırın.
+4. `ros2 run deneyap_ugv poz_izleyici` ile düğümü çalıştırın; robot dururken yazılan pozu okuyun.
+5. Robotu web arayüzüyle sürüp döndürün; düğümün yazdığı değerleri `tf2_echo map base_link` çıktısıyla karşılaştırın.
+Çıktı: Robotun pozunu saniyede bir yazan düğüm.
+Kabul:
+- [ ] Düğüm hatasız çalışıyor ve saniyede bir satır yazıyor.
+- [ ] Yazılan konum ve yönelim `tf2_echo` çıktısıyla uyumlu.
+- [ ] Robot sağa döndüğünde yönelim eksi değil, 270–359 aralığında yazılıyor.
+:::
+
+@fig sekiller/h2/poz_izleyici.png | Şekil #pozcikti — poz_izleyici düğümünün çıktısı: robot 1 m ilerliyor, sonra sola dönüyor | 5.8
+
+::: hata
+setup.py'ye yeni bir düğüm eklendikten sonra paket yeniden derlenmezse `ros2 run` komutu "No executable found" hatası verir. Derlemeden sonra açık olan terminalde `source install/setup.bash` komutunu da çalıştırmayı unutmayın.
+:::
+
+### 2.3. Üret: Robotu Hedef Pozlara Götür ve Hatayı Ölç
+
+Bu adımda 2.1'de tasarladığınız görevi simülasyonda uygulayacaksınız. Robotu web arayüzünün DRIVE oklarıyla sürecek, her poza vardığınızda `poz_izleyici`'nin yazdığı pozu beklenen pozla karşılaştıracaksınız. Okların hızı web arayüzündeki Speed ve Turn kaydırıcılarıyla ayarlanır; varsayılan değerler (0,4 m/s ve 1,2 rad/s) poz görevine göre hızlıdır.
+
+Konum hatası "ölçülen − beklenen" olarak, işaretiyle birlikte yazılır. Beklenen x = 1,00 m ve ölçülen x = 0,93 m ise x hatası −0,07 m'dir. Yönelim hatasında ise iki açı arasındaki **en kısa fark** kullanılır: Önce iki açı 0° ile 360° arasına getirilir, farkın mutlak değeri bulunur; bu fark 180°'den büyükse 360°'den çıkarılır. Örneğin beklenen yönelim 350°, ölçülen 10° ise fark 340° değil 20°'dir; çünkü robot bu iki yön arasında 20° dönerek geçebilir.
+
+::: yonerge Üret — Yönerge 6: Görevi simülasyonda uygula ve hataları ölç | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar, `poz_izleyici` düğümü
+1. Simülasyonu varsayılan başlangıç pozuyla yeniden başlatın; `poz_izleyici` başlangıç pozunu (0, 0, 0°) yazmalıdır.
+2. Web arayüzünde Speed değerini 0.1 m/s, Turn değerini 0.5 rad/s yapın.
+3. Robotu görevinizdeki ilk ara poza sürün. Vardığınızda robotu durdurun ve `poz_izleyici`'nin yazdığı pozu Tablo #olcum'ye yazın.
+4. Aynı işlemi diğer ara pozlar ve hedef pozu için tekrarlayın; her pozun x hatasını, y hatasını ve en kısa açı farkını hesaplayın.
+5. En büyük hatanın hangi hareketten sonra oluştuğunu bulun; hatayı azaltmak için sürüşte neyi değiştirebileceğinizi yazın.
+Çıktı: Görevin her pozu için beklenen ve ölçülen değerleri karşılaştıran ölçüm tablosu.
+Kabul:
+- [ ] Bütün pozlar (x, y, θ) biçiminde kaydedilmiş.
+- [ ] Hatalar işaretleriyle ve açı farkı en kısa yoldan hesaplanmış.
+- [ ] Hedef pozdaki x ve y hataları 0,10 m'den, açı farkı 10°'den küçük.
+:::
+
+@table Tablo #olcum — Poz görevi ölçüm tablosu | 1100,2600,2600,1800,1600
+| Poz | Beklenen (x, y, θ) | Ölçülen (x, y, θ) | x ve y hatası (m) | Açı farkı |
+| P1 |  |  |  |  |
+| P2 |  |  |  |  |
+| P3 |  |  |  |  |
+| P4 |  |  |  |  |
+| Hedef |  |  |  |  |
+@endtable
+
+### 2.4. Üret: Robotun Önündeki Noktayı Dünya Çerçevesinde Gösteren Düğüm
+
+İkinci düğüm 1.6'daki dönüşümü bilgisayara yaptıracak. Düğüm robotun pozunu okuyacak, robot çerçevesinde verilen bir noktanın dünya çerçevesindeki koordinatlarını hesaplayacak ve bu noktayı RViz2'de görebileceğiniz bir mesaj olarak yayınlayacak. Noktanın robota göre yeri iki parametreyle verilir: `ileri` (robotun önüne doğru, +x_R) ve `sola` (robotun soluna doğru, +y_R). Düğümün dosyası `nokta_gosterici.py` adıyla oluşturulur.
+
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PointStamped, PoseStamped
+
+
+class NoktaGosterici(Node):
+    """Robot çerçevesinde verilen bir noktayı dünya çerçevesine çevirip yayınlar."""
+
+    def __init__(self):
+        super().__init__('nokta_gosterici')
+        # Noktanın robot çerçevesindeki yeri: ileri (+x_R) ve sola (+y_R), metre
+        self.declare_parameter('ileri', 1.0)
+        self.declare_parameter('sola', 0.0)
+        self.abone = self.create_subscription(
+            PoseStamped, '/ugv/robot_pose', self.poz_geldi, 10)
+        self.yayinci = self.create_publisher(PointStamped, '/deneyap/nokta', 10)
+        self.zamanlayici = self.create_timer(1.0, self.yazdir)
+        self.son_nokta = None
+        self.get_logger().info('Nokta /deneyap/nokta topic\'ine yayinlaniyor...')
+:::
+
+Düğümün bir abonesi, bir yayıncısı ve bir zamanlayıcısı vardır. Yayıncı `geometry_msgs/msg/PointStamped` tipinde mesaj gönderir: Bu mesaj bir noktanın x, y ve z koordinatlarını ve noktanın hangi çerçevede yazıldığını taşır. Asıl hesap, her poz mesajı geldiğinde çalışan `poz_geldi` fonksiyonundadır.
+
+::: kod
+    def poz_geldi(self, mesaj):
+        # Robotun dünya çerçevesindeki pozu (x0, y0, teta)
+        x0 = mesaj.pose.position.x
+        y0 = mesaj.pose.position.y
+        q = mesaj.pose.orientation
+        teta = math.atan2(2 * q.w * q.z, 1 - 2 * q.z * q.z)  # radyan
+
+        # Noktanın robot çerçevesindeki koordinatları
+        xr = self.get_parameter('ileri').value
+        yr = self.get_parameter('sola').value
+
+        # Önce teta kadar döndür, sonra robotun konumunu ekle
+        xw = x0 + xr * math.cos(teta) - yr * math.sin(teta)
+        yw = y0 + xr * math.sin(teta) + yr * math.cos(teta)
+:::
+
+Bu satırlar 1.6'daki yöntemin ta kendisidir: Önce robotun pozu (x₀, y₀, θ) okunur, sonra noktanın robot çerçevesindeki koordinatları (x_R, y_R) parametrelerden alınır. Son iki satır noktayı θ kadar döndürüp robotun konumunu ekler. Açı radyan olduğu için `math.cos` ve `math.sin` doğrudan kullanılabilir. θ = 90° iken cos θ = 0 ve sin θ = 1 olduğundan bu iki satır x_W = x₀ − y_R ve y_W = y₀ + x_R sonucunu verir; bu, Tablo #donusum'nin 90° satırıyla aynıdır.
+
+::: kod
+        nokta = PointStamped()
+        nokta.header = mesaj.header  # aynı çerçeve (map ya da odom) ve zaman
+        nokta.point.x = xw
+        nokta.point.y = yw
+        self.yayinci.publish(nokta)
+        self.son_nokta = nokta
+:::
+
+Mesajın `header` alanı poz mesajından kopyalanır; böylece nokta, robotun pozuyla aynı çerçevede (`map`) yazılmış olur ve RViz2 noktayı doğru yere çizer. `yazdir` fonksiyonu `poz_izleyici`'dekine benzer biçimde son noktanın koordinatlarını saniyede bir ekrana yazar; tam hâli TAMAMLANMIŞ UYGULAMA PYTHON KODLARI bölümündedir. setup.py'ye `'nokta_gosterici = deneyap_ugv.nokta_gosterici:main',` satırını eklemeyi unutmayın.
+
+::: yonerge Üret — Yönerge 7: Nokta gösterici düğümünü yaz ve RViz2'de doğrula | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar, RViz2
+1. `nokta_gosterici.py` dosyasını tamamlayın, setup.py'ye ekleyin ve paketi yeniden derleyin.
+2. `ros2 run deneyap_ugv nokta_gosterici` ile düğümü varsayılan değerlerle (1 m ileri) çalıştırın.
+3. RViz2'de Fixed Frame'i `map` yapın; Add → By topic sekmesinden `/deneyap/nokta` altındaki PointStamped görüntüsünü ekleyin ve Radius değerini 0.1 yapın.
+4. Robotu sürüp döndürün; noktanın robotun hep 1 m önünde kaldığını gözleyin.
+5. Düğümü `--ros-args -p ileri:=1.0 -p sola:=0.5` ile yeniden başlatın. Robotu yaklaşık 90° döndürün, `poz_izleyici`'nin yazdığı pozla noktanın koordinatlarını Tablo #donusum'yi kullanarak elle hesaplayın ve düğümün sonucuyla karşılaştırın.
+6. 2.1'deki Q noktanızı düğümle hesaplatın: Robotu Q'yu seçtiğiniz poza getirin ve `ileri`, `sola` parametrelerini Q'nun robot çerçevesindeki değerleri yapın.
+Çıktı: Robotun önündeki noktayı RViz2'de gösteren düğüm ve elle hesapla karşılaştırma notu.
+Kabul:
+- [ ] Nokta RViz2'de robotun önünde görünüyor ve robotla birlikte hareket ediyor.
+- [ ] Düğümün hesapladığı koordinatlar elle hesaplanan değerlerle birkaç santimetre içinde uyumlu.
+- [ ] Q noktasının dünya koordinatları düğümle doğrulanmış.
+:::
+
+@fig sekiller/h2/rviz_cerceveler.png | Şekil #rvizcerceve — RViz2'de odom ve base_link çerçeveleri; sarı nokta robotun 1 m önünde ve 0,5 m solunda | 4.6
+
+@fig sekiller/h2/nokta_gosterici.png | Şekil #noktacikti — Robot (1,10 m; 0,00 m; 88°) pozundayken nokta_gosterici düğümünün çıktısı | 5.8
+
+Şekil #noktacikti'deki örnekte robot `map` çerçevesinde (1,10 m; 0,00 m) noktasında ve yaklaşık 88° yönelimdedir. Nokta robotun 1 m önünde ve 0,5 m solunda olduğu için dünya koordinatları yaklaşık (1,10 − 0,50; 0,00 + 1,00) = (0,60; 1,00) beklenir; düğümün bulduğu (0,64; 1,02) değeri, robotun tam 90° değil 88° dönmüş olmasından kaynaklanan küçük farkla bu sonuca uyar.
+
+::: bilgi
+ROS 2'de bu hesabı TF sistemi de yapabilir: Robot çerçevesinde yazılmış bir noktayı `map` çerçevesine çevirmesini TF'den istemek mümkündür. Bu bölümde hesabı kendimiz yazdık; böylece TF'nin arka planda yaptığı işin öteleme ve döndürmeden ibaret olduğunu gördünüz. Simülasyonda aynı nokta TF ile çevrildiğinde de (0,644; 1,019) sonucu elde edilmiştir.
+:::
+
+### 2.5. Üret: Gerçek Robotla Kareli Zeminde Deneme
+
+Simülasyonda yazdığınız düğümler gerçek robotla da değişiklik yapmadan çalışır. Bu adımda zemine çizilen ızgarada robotu iki poza götürecek, robotun yazılımının söylediği pozu şerit metre ve açıölçerle ölçtüğünüz gerçek pozla karşılaştıracaksınız. Son olarak lidarın gördüğü bir kutunun RViz2'de hesapladığınız noktayla çakıştığını göreceksiniz.
+
+::: yonerge Üret — Yönerge 8: Gerçek robotla poz ve nokta denemesi | 15 dk
+Düzenek: Kareli zeminin O noktasında +x yönüne bakarak açılmış UGV robotu, robotla aynı ağdaki bilgisayar, şerit metre, açıölçer, bir karton kutu
+1. Bilgisayarınızda simülasyonu kapatın, ROS_DOMAIN_ID'yi robotunuzun numarası yapın ve `ros2 topic echo /ugv/mode --once` ile robota bağlandığınızı doğrulayın.
+2. `ros2 run deneyap_ugv poz_izleyici` ile robotun pozunu okuyun; robot O noktasındaysa (0, 0, 0°)'a yakın bir değer görmelisiniz.
+3. Web arayüzünde Speed değerini 0.1 m/s, Turn değerini 0.5 rad/s yapın. Robotu görevinizdeki iki ara poza sırayla sürün.
+4. Her pozda robotu durdurun. Robotun referans noktasının (iki tekerleğin ortası) yerini şerit metreyle, yönelimini açıölçerle ölçün ve `poz_izleyici`'nin değeriyle Tablo #gercek'e yazın.
+5. Robotu durdurup kutuyu robotun tam 1 m önüne koyun. `nokta_gosterici`'yi varsayılan değerlerle çalıştırın ve RViz2'de sarı noktanın lidarın gördüğü kutu noktalarıyla çakışıp çakışmadığını gözleyin.
+Çıktı: Gerçek robotun ölçülen ve yazılımca bilinen pozlarını karşılaştıran tablo ve RViz2 gözlemi.
+Kabul:
+- [ ] Robot düşük hızda ve güvenli biçimde sürülmüş.
+- [ ] İki poz için ölçülen ve yazılımca bilinen değerler karşılaştırılmış.
+- [ ] Sarı nokta ile lidarın gördüğü kutu RViz2'de aynı yerde görünüyor.
+:::
+
+@table Tablo #gercek — Gerçek robotta poz karşılaştırması | 1600,3000,3000,2100
+| Poz | Şerit metre ve açıölçerle ölçülen | poz_izleyici'nin yazdığı | Fark |
+| 1. ara poz |  |  |  |
+| 2. ara poz |  |  |  |
+@endtable
+
+::: gercek
+Bu adımın kodları ve komutları simülasyonda test edilmiştir; ızgara üzerindeki ölçümlerin ve kutu denemesinin gerçek robotta da denenmesi gerekir.
+:::
+
+::: guvenlik
+Robot hareket ederken ızgaranın içinde kimse durmaz ve bir kişi her zaman web arayüzündeki EMERGENCY STOP düğmesinin başında bekler. Ölçüm, robot tamamen durduktan sonra yapılır. Kutuyu yerleştirirken robotun durdurulmuş olduğundan emin olun.
+:::
+
+## TAMAMLANMIŞ UYGULAMA PYTHON KODLARI
+
+Bu bölümde bu hafta `deneyap_ugv` paketine eklenen dosyaların tam içeriği verilmiştir. 1. haftada yazılan `durum_yayinci.py` ve `cizgi_izleyici.py` dosyaları değişmemiştir. package.xml dosyasına `<depend>geometry_msgs</depend>` satırı eklenmiştir.
+
+@kodbaslik poz_izleyici.py dosyası
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PoseStamped
+
+
+def yonelim_derece(q):
+    """Yönelimi (quaternion) 0 ile 359 arasında, tam sayı derece cinsinden açıya çevirir."""
+    teta = math.atan2(2 * q.w * q.z, 1 - 2 * q.z * q.z)  # radyan, -pi ile pi arası
+    return round(math.degrees(teta)) % 360
+
+
+class PozIzleyici(Node):
+    """Robotun pozunu /ugv/robot_pose topic'inden okur, saniyede bir ekrana yazar."""
+
+    def __init__(self):
+        super().__init__('poz_izleyici')
+        self.abone = self.create_subscription(
+            PoseStamped, '/ugv/robot_pose', self.poz_geldi, 10)
+        self.zamanlayici = self.create_timer(1.0, self.yazdir)
+        self.son_poz = None
+        self.get_logger().info('/ugv/robot_pose dinleniyor...')
+
+    def poz_geldi(self, mesaj):
+        # Mesajlar saniyede 10 kez gelir; yalnızca son mesaj saklanır
+        self.son_poz = mesaj
+
+    def yazdir(self):
+        if self.son_poz is None:
+            return
+        p = self.son_poz.pose.position
+        teta = yonelim_derece(self.son_poz.pose.orientation)
+        cerceve = self.son_poz.header.frame_id
+        self.get_logger().info(
+            f'Poz ({cerceve}): x = {p.x:.2f} m, y = {p.y:.2f} m, teta = {teta} derece')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = PozIzleyici()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
+:::
+
+@kodbaslik nokta_gosterici.py dosyası
+::: kod
+import math
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PointStamped, PoseStamped
+
+
+class NoktaGosterici(Node):
+    """Robot çerçevesinde verilen bir noktayı dünya çerçevesine çevirip yayınlar."""
+
+    def __init__(self):
+        super().__init__('nokta_gosterici')
+        # Noktanın robot çerçevesindeki yeri: ileri (+x_R) ve sola (+y_R), metre
+        self.declare_parameter('ileri', 1.0)
+        self.declare_parameter('sola', 0.0)
+        self.abone = self.create_subscription(
+            PoseStamped, '/ugv/robot_pose', self.poz_geldi, 10)
+        self.yayinci = self.create_publisher(PointStamped, '/deneyap/nokta', 10)
+        self.zamanlayici = self.create_timer(1.0, self.yazdir)
+        self.son_nokta = None
+        self.get_logger().info('Nokta /deneyap/nokta topic\'ine yayinlaniyor...')
+
+    def poz_geldi(self, mesaj):
+        # Robotun dünya çerçevesindeki pozu (x0, y0, teta)
+        x0 = mesaj.pose.position.x
+        y0 = mesaj.pose.position.y
+        q = mesaj.pose.orientation
+        teta = math.atan2(2 * q.w * q.z, 1 - 2 * q.z * q.z)  # radyan
+
+        # Noktanın robot çerçevesindeki koordinatları
+        xr = self.get_parameter('ileri').value
+        yr = self.get_parameter('sola').value
+
+        # Önce teta kadar döndür, sonra robotun konumunu ekle
+        xw = x0 + xr * math.cos(teta) - yr * math.sin(teta)
+        yw = y0 + xr * math.sin(teta) + yr * math.cos(teta)
+
+        nokta = PointStamped()
+        nokta.header = mesaj.header  # aynı çerçeve (map ya da odom) ve zaman
+        nokta.point.x = xw
+        nokta.point.y = yw
+        self.yayinci.publish(nokta)
+        self.son_nokta = nokta
+
+    def yazdir(self):
+        if self.son_nokta is None:
+            return
+        n = self.son_nokta
+        self.get_logger().info(
+            f'Nokta ({n.header.frame_id}): x = {n.point.x:.2f} m, y = {n.point.y:.2f} m')
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = NoktaGosterici()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()
+:::
+
+@kodbaslik setup.py dosyası
+::: kod
+from setuptools import find_packages, setup
+
+package_name = 'deneyap_ugv'
+
+setup(
+    name=package_name,
+    version='0.0.0',
+    packages=find_packages(exclude=['test']),
+    data_files=[
+        ('share/ament_index/resource_index/packages',
+            ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+    ],
+    install_requires=['setuptools'],
+    zip_safe=True,
+    maintainer='Grup Kartallar',
+    maintainer_email='kartallar@ornek.com',
+    description='Deneyap UGV grup paketi',
+    license='Apache-2.0',
+    extras_require={
+        'test': [
+            'pytest',
+        ],
+    },
+    entry_points={
+        'console_scripts': [
+            'durum_yayinci = deneyap_ugv.durum_yayinci:main',
+            'cizgi_izleyici = deneyap_ugv.cizgi_izleyici:main',
+            'poz_izleyici = deneyap_ugv.poz_izleyici:main',
+            'nokta_gosterici = deneyap_ugv.nokta_gosterici:main',
+        ],
+    },
+)
+:::
+
+## 3. DEĞERLENDİR
+
+@sure Önerilen süre: 20 dk.
+
+::: degerlendir Değerlendir — Süreç değerlendirme soruları
+Bu adımda amaç not vermek değil, öğrendiklerinizi ve deneyimlediklerinizi düşünüp değerlendirmenizdir. Aşağıdaki soruların size uygun olanlarını yanıtlayın.
+> Bu haftaki uygulamaları kendi cümlelerinizle anlatınız.
+> Konum ile poz arasındaki farkı robotunuzdan bir örnekle açıklayınız.
+> Robot 90° yönelimdeyken robotun önü dünya çerçevesinin hangi yönüne bakar? Bunu simülasyonda nasıl doğruladınız?
+> Robotu Gazebo'da farklı bir yerde başlattığınızda `map` çerçevesindeki pozu neden (0, 0, 0°) oldu?
+> Lidarın neden kendi çerçevesine ihtiyacı vardır? UGV robotunun lidarı neden robotun arkasına bakıyor gibi görünür?
+> `map` ile `odom` çerçeveleri arasındaki farkı kendi cümlelerinizle açıklayınız.
+> `nokta_gosterici` düğümünün sonucunun doğru olduğundan nasıl emin oldunuz?
+> Hedef pozlara giderken en büyük hata hangi hareketten sonra oluştu? Bunun nedeni ne olabilir?
+> Grup arkadaşınızla anlaşamadığınız noktalar oldu mu? Olduysa bunların üstesinden gelmek için neler yaptınız?
+Notlarınız:
+:::
+
+### Öz Değerlendirme Kontrol Listesi
+
+@check Bir noktayı x ve y koordinatlarıyla okuyup çizebiliyorum.
+@check Konum, yönelim ve pozu birbirinden ayırt edebiliyorum.
+@check Açıları derece ve radyan cinsinden yazabiliyor, saat yönünün tersinin pozitif olduğunu biliyorum.
+@check Robotun önünü, arkasını, sağını ve solunu robot çerçevesine göre tanımlayabiliyorum.
+@check Temel açılarda robotun gördüğü bir noktanın dünya koordinatlarını bulabiliyorum.
+@check Sensör çerçevelerinin neden gerektiğini UGV robotundan bir örnekle açıklayabiliyorum.
+@check `map`, `odom` ve `base_link` çerçevelerinin farkını açıklayabiliyorum.
+@check RViz2'de TF görüntüsünü ekleyip çerçeveleri inceleyebiliyorum.
+@check `tf2_echo` çıktısından robotun konumunu ve yönelimini okuyabiliyorum.
+@check Robotun pozunu yazdıran ve bir noktayı dünya çerçevesine çeviren düğümler yazabiliyorum.
+@check Ölçülen ve beklenen poz arasındaki hatayı en kısa açı farkıyla hesaplayabiliyorum.
+
+## 4. İLAVE ETKİNLİK
+
+Haftalık işini erken bitiren gruplar aşağıdaki etkinlikleri yapabilir.
+
+::: ilave İlave Etkinlik 1 | ●○○
+`poz_izleyici` düğümünü, robot dururken aynı satırı tekrar tekrar yazmayacak biçimde değiştirin: Düğüm yalnızca robot önceki yazılan pozdan 5 cm'den fazla uzaklaştığında ya da 5°'den fazla döndüğünde yazsın.
+İpucu: 1. haftadaki `cizgi_izleyici` düğümünde kullandığınız "önceki görünüm" fikrinin aynısını burada önceki pozu saklayarak uygulayabilirsiniz. İki nokta arasındaki uzaklık `math.hypot(x2 - x1, y2 - y1)` ile hesaplanır.
+:::
+
+::: ilave İlave Etkinlik 2 | ●●○
+Ters dönüşümü yapan `hedef_hesaplayici` adlı bir düğüm yazın. Düğüm `map` çerçevesinde parametreyle verilen bir hedef noktanın robota göre kaç metre önde ve kaç metre solda olduğunu saniyede bir yazsın. Bu bilgi, ilerleyen haftalarda robotu bir hedefe yönlendirirken kullanılacaktır.
+İpucu: 1.6'daki ters dönüşüm adımlarını izleyin: Önce hedeften robotun konumunu çıkarın (dx, dy), sonra bu yer değiştirmeyi −θ kadar döndürün: `ileri = dx * cos(teta) + dy * sin(teta)` ve `sol = -dx * sin(teta) + dy * cos(teta)`.
+:::
+
+::: ilave İlave Etkinlik 3 | ●●●
+Lidarın gördüğü en yakın engeli `map` çerçevesinde bir nokta olarak yayınlayan bir düğüm yazın ve RViz2'de gösterin. `/scan` mesajındaki en küçük uzaklığı ve o ölçümün açısını bulun; noktayı önce lidar çerçevesinden robot çerçevesine, sonra robot çerçevesinden `map`'e çevirin.
+İpucu: Ölçümün açısı `angle_min + sıra_numarası * angle_increment` ile bulunur. Lidar `base_link`'e göre (0,01 m; 0 m) noktasında ve yaklaşık 179° dönüktür (Şekil #tfecholidar); bu yüzden ilk adımda da 1.6'daki döndürme ve öteleme kullanılır.
+:::
+
+::: kopru Ana Projeye Köprü — 1 saatlik proje çalışması
+Dönem projesinde robotunuz haritasını çıkardığı bir ortamda verilen hedeflere kendi kendine gidecek. Bu hedefler `map` çerçevesinde (x, y, θ) pozları olarak verilecektir. Bu haftanın proje çalışmasında hedef tanımlama alışkanlığını kazanın.
+- Proje ortamınızın kabaca bir çizimini yapın ve robotun başlayacağı noktayı ve yönü (0, 0, 0°) olarak işaretleyin.
+- Robotun gitmesini istediğiniz en az üç hedef pozu `map` çerçevesinde (x, y, θ) biçiminde yazın.
+- Robotunuzu simülasyonda bu hedeflere elle sürün ve `poz_izleyici` ile gerçek değerleri kaydedin; `deneyap_ugv` paketinizin yedeğini almayı unutmayın.
+:::
+
+## Kaynakça
+
+- Foote, T., & Purvis, M. (2010). *REP 103: Standard Units of Measure and Coordinate Conventions*. https://www.ros.org/reps/rep-0103.html (Erişim: 28.11.2026)
+- Meeussen, W. (2010). *REP 105: Coordinate Frames for Mobile Platforms*. https://www.ros.org/reps/rep-0105.html (Erişim: 28.11.2026)
+- Open Robotics. *ROS 2 Jazzy Dokümantasyonu: tf2 Eğitimleri*. https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Tf2/Tf2-Main.html (Erişim: 28.11.2026)
+- Open Robotics. *RViz2 Kullanıcı Kılavuzu*. https://docs.ros.org/en/jazzy/Tutorials/Intermediate/RViz/RViz-User-Guide/RViz-User-Guide.html (Erişim: 28.11.2026)
+- Siegwart, R., Nourbakhsh, I. R., & Scaramuzza, D. (2011). *Introduction to Autonomous Mobile Robots* (2. baskı). MIT Press.
+- T3 Vakfı. *T3 Gemstone UGV ROS — Genel Bakış, Mimari, Simülasyon ve Kullanım Kılavuzları*. https://docs.t3gemstone.org/tr/projects/ugv-ros/overview (Erişim: 28.11.2026)
+- T3 Vakfı. *ugv-ros yazılım deposu*. https://github.com/t3gemstone/ugv-ros (Erişim: 28.11.2026)

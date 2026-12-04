@@ -1,0 +1,1007 @@
+@kicker T3 Vakfı · Deneyap Teknoloji Atölyeleri · Deneyap Uzman
+@title 1. HAFTA: ROS 2 Jazzy'ye Giriş
+
+@subtitle düğüm · topic · servis · parametre · paket · launch · simülasyon ve RViz2
+
+@toc
+
+##! Ön Bilgi
+
+- Öğrenciler temel Python bilgisine sahiptir; değişken, koşul (if), döngü (for) ve fonksiyon yazabilir.
+- Öğrenciler sınıf (class) kavramını duymuştur ve bir sınıfın içinde fonksiyon tanımlamanın ne anlama geldiğine dair genel bir fikre sahiptir.
+- Öğrenciler Linux terminalinde klasörler arasında gezinmeyi (`cd`, `ls`) ve bir metin dosyasını düzenlemeyi bilir.
+- Öğrenciler hız (metre/saniye) ve açı (derece) kavramlarını fizik ve matematik derslerinden bilir.
+## Haftanın Kazanımları
+
+- Öğrenciler ROS 2'nin robot yazılımında neden kullanıldığını ve bu derste neden ROS 2 Jazzy sürümünün seçildiğini açıklar.
+- Öğrenciler düğüm (node), topic ve mesaj (message) kavramlarını tanımlar; yayıncı (publisher) ile abone (subscriber) arasındaki ilişkiyi robot üzerinden örnekler.
+- Öğrenciler Twist mesajındaki doğrusal ve açısal hızın birimlerini ve pozitif yönlerini açıklar.
+- Öğrenciler topic, servis (service) ve aksiyon (action) iletişimini birbirinden ayırt eder.
+- Öğrenciler bir düğümün parametrelerini (parameters) komut satırından okur ve değiştirir.
+- Öğrenciler paket (package), çalışma alanı (workspace) ve colcon ile derleme (build) kavramlarını açıklar.
+- Öğrenciler robotu bir launch dosyası ve başlatma argümanlarıyla simülasyonda başlatır.
+- Öğrenciler UGV robotunun sürüş modlarını açıklar; robotu bir servis çağrısı ve topic yayınıyla güvenli biçimde sürer.
+- Öğrenciler ros2 komut satırı araçlarıyla (CLI) çalışan sistemi inceler; lidar ve odometri verisini RViz2'de görüntüler.
+- Öğrenciler kendi ROS 2 paketlerini oluşturur; içine yayıncı, abone ve parametre içeren Python düğümleri yazıp önce simülasyonda, sonra gerçek robotun ağında çalıştırır.
+## Haftanın Amacı
+
+Bu haftanın amacı ROS 2'nin tamamını öğretmek değil, izleyen dokuz haftada robotla çalışabilmek için gereken ROS 2 altyapısını kazandırmaktır. Düğüm (node), topic, mesaj (message), servis (service), parametre (parameter), paket (package) ve launch kavramları UGV robotunun kendi düğümleri ve topic'leri üzerinden ele alınır. Öğrenciler geliştirme ortamını (development environment) kurar, robotu Gazebo simülasyonunda başlatır, çalışan sistemi ros2 komutlarıyla inceler, sürüş modunu bir servisle değiştirerek robotu komut satırından sürer ve lidar ile odometri verisini RViz2'de görüntüler. Bölüm, her grubun kendi ROS 2 paketini oluşturup colcon ile derlemesi ve bu pakete mesaj yayınlayan, robotun topic'lerini dinleyen ve parametreyle ayarlanabilen küçük Python düğümleri ekleyip önce simülasyonda, sonra gerçek robotun ağında çalıştırmasıyla tamamlanır. Bu paket dönem boyunca kullanılır: sonraki haftalarda yazılacak düğümler aynı pakete eklenir ve robotik algoritmalar ilgili haftalarda bu iskelete yerleştirilir.
+
+@label Uygulama: UGV robotunu simülasyonda başlatıp ros2 komutlarıyla inceleme ve sürme; grubun kendi ROS 2 paketini oluşturup yayıncı, abone ve parametre içeren ilk düğümleri bu pakette yazıp çalıştırma.
+
+## Kullanılacak Malzemeler
+
+@table Tablo 1.1 — Bir grup için gerekli malzemeler | 4300,850,4550
+| Malzeme | Adet | Açıklama |
+| Bilgisayar (Linux, ugv-ros geliştirme ortamı kurulu) | 1 | Simülasyon, komut satırı ve kod yazma |
+| UGV robotu (T3 Gemstone O1 tabanlı) | 1 | Haftanın sonunda gerçek robotla deneme |
+| 3S Li-Po pil (11,1 V) ve düşük gerilim alarmı | 1 | Robotun beslenmesi |
+| Kablosuz ağ erişim noktası (2,4 GHz) | 1 | Robot ile bilgisayarı aynı ağa bağlama |
+| Siyah elektrik bandı ve beyaz karton (A3) | 1 | Gerçek robotta çizgi sensörünü deneme |
+| Proje defteri | 1 | Gözlem ve ölçümleri kaydetme |
+@endtable
+
+::: egitmen
+Geliştirme ortamının ilk kurulumu (`./setup.sh`, `devbox shell`, `task fetch` ve `task box`) birkaç gigabaytlık indirme gerektirir. Bu nedenle kurulum, ders öncesinde eğitmen tarafından her bilgisayarda bir kez yapılmalıdır. RViz2 ve rqt_graph programları ortamda kurulu değilse ortamın içinde `sudo apt install ros-jazzy-rviz2 ros-jazzy-rqt-graph` komutuyla kurulur. Her robotun ROS_DOMAIN_ID numarası ve IP adresi ders öncesinde belirlenip robotun üzerine yazılmalı; simülasyonla çalışacak her bilgisayara da ayrı bir numara verilmelidir.
+:::
+
+## 1. GÖZLE VE UYGULA
+
+@sure Önerilen süre: 150 dk. Önce ROS 2 kavramları UGV robotu üzerinden incelenir; ardından simülasyon başlatılır ve robot komut satırından tanınır.
+
+### 1.1. Gözle: ROS 2 Nedir, Bu Derste Neden Kullanılıyor?
+
+Evlerdeki robot süpürgeleri, depolarda raf taşıyan robotları ya da Mars yüzeyinde dolaşan gezginleri düşünün. Bu robotların hepsi aynı anda birçok iş yapar: Sensörlerinden gelen veriyi okur, nerede olduğunu tahmin eder, nereye gideceğine karar verir ve motorlarını sürer. Bütün bu işleri tek bir büyük programın içine yazmak hem zordur hem de tek bir hata bütün robotu durdurabilir. Bu yüzden robot yazılımları, her biri tek bir işten sorumlu küçük programlara ayrılır.
+
+Bu küçük programların birbiriyle konuşabilmesi için ortak bir dile ve ortak bir altyapıya ihtiyaç vardır. **ROS 2** (Robot Operating System 2), bu altyapıyı sağlayan açık kaynak kodlu bir yazılım çatısıdır. Adında "işletim sistemi" geçse de ROS 2 bir işletim sistemi değildir; Ubuntu gibi bir işletim sisteminin üzerinde çalışan kütüphanelerden ve araçlardan oluşur. Programların veri alışverişini, robot verisinin görselleştirilmesini ve haritalama, navigasyon gibi hazır robot yazılımlarının kullanılmasını kolaylaştırır. Bugün üniversitelerden fabrikalara kadar dünyanın pek çok yerinde robotlar ROS 2 ile programlanmaktadır.
+
+ROS 2 belirli aralıklarla yeni sürümler (dağıtım, distribution) olarak yayımlanır ve her sürüme alfabetik sırayla bir kaplumbağa türünün adı verilir. Bu derste, Mayıs 2024'te yayımlanan ve Mayıs 2029'a kadar desteklenecek uzun süreli destek (LTS, Long Term Support) sürümü **ROS 2 Jazzy Jalisco** kullanılmaktadır. Jazzy, Ubuntu 24.04 işletim sistemi için hazırlanmıştır. Derste kullanılacak UGV robotunun bilgisayarı T3 Gemstone O1 da Ubuntu 24.04 ve ROS 2 Jazzy çalıştırır; böylece bilgisayarlarda ve robotta aynı sürüm kullanılmış olur.
+
+::: bilgi
+ROS'un ilk sürümü 2007'de bir araştırma projesi olarak ortaya çıktı. Zamanla birden fazla robotun birlikte çalışması, kablosuz ağlarda güvenilir iletişim ve ticari ürünlerde kullanım gibi ihtiyaçlar doğunca ROS 2 baştan tasarlandı. İlk ROS'un desteği 2025'te sona erdi; yeni projelerde ROS 2 kullanılmaktadır.
+:::
+
+Bu hafta ROS 2'nin tamamı değil, sonraki dokuz haftada robotla çalışabilmek için gereken bölümü öğrenilecektir. Tablo 1.2 bu haftanın konularının hangi haftalarda ve ne amaçla kullanılacağını göstermektedir.
+
+@table Tablo 1.2 — Bu haftada öğrenilenlerin sonraki haftalarda kullanımı | 3600,6100
+| Bu haftanın konusu | Kullanılacağı haftalar ve amacı |
+| Topic, mesaj, yayıncı ve abone | 2–10. haftalar: Sensör verisini okumak ve robota hız komutu göndermek |
+| Twist mesajı, birimler ve yönler | 3. hafta: Diferansiyel sürüşte hız komutları |
+| Servis ve aksiyon | 6. hafta: Haritayı kaydetmek; 9. hafta: Nav2 ile hedefe gitmek |
+| Parametreler | 5. hafta: PID katsayıları; 9. hafta: Nav2 ayarları |
+| Paket ve Python düğümü | 3, 4, 5 ve 10. haftalar: Kendi düğümlerinizi yazmak |
+| Launch ve başlatma argümanları | 6, 7 ve 9. haftalar: Haritalama, konum bulma ve navigasyonu başlatmak |
+| RViz2 | 2, 4, 6, 7 ve 9. haftalar: Robotun pozunu, odometriyi, haritayı ve hedefleri görmek |
+| Ağ bağlantısı ve ROS_DOMAIN_ID | Gerçek robotla çalışılan bütün haftalar |
+@endtable
+
+### 1.2. Gözle: Düğüm (Node)
+
+ROS 2'de tek bir işi yapan her programa **düğüm** (node) denir. Bir futbol takımını düşünün: Kaleci, defans ve forvet oyuncularının her biri farklı bir görev üstlenir ama hepsi aynı maçı kazanmak için birlikte oynar. Robot yazılımında da düğümler, robotun bir görevi başarması için birlikte çalışan oyunculardır. Bir düğüm lidarı okur, bir başkası motorları sürer, bir diğeri robotun hangi komuta uyacağına karar verir.
+
+@fig sekiller/h1/orijinal/sekil_1_1.png | Şekil 1.1 — Tek büyük program yerine her işi ayrı bir düğümün yaptığı robot yazılımı | 6.0
+
+Yazılımı düğümlere ayırmanın üç önemli faydası vardır. Birincisi, her düğüm küçük olduğu için yazılması ve hatasının bulunması kolaydır. İkincisi, bir düğüm hata verip kapansa bile diğerleri çalışmaya devam edebilir. Üçüncüsü, bir düğüm başka bir düğümle değiştirilebilir: Örneğin gerçek robottaki motor düğümünün yerine simülasyonda Gazebo geçer ve diğer düğümler bu değişikliği fark etmeden çalışır. Her düğümün sistemde benzersiz bir adı vardır. Bu derste düğümler Python ile, ROS 2'nin Python kütüphanesi **rclpy** kullanılarak yazılır.
+
+@table Tablo 1.3 — UGV robotunda çalışan düğümlerden bazıları | 3000,6700
+| Düğüm | Görevi |
+| `ugv_base_node` | Motorlara hız komutu verir; tekerleklerin dönüşünden robotun ne kadar yol aldığını hesaplar. |
+| `ugv_imu_node` | IMU sensöründen robotun dönüş hızını ve ivmesini okur. |
+| `sllidar_node` | Lidardan çevredeki engellerin uzaklığını okur. |
+| `line_sensor_node` | Çizgi sensöründeki 8 algılayıcının siyah çizgiyi görüp görmediğini okur. |
+| `line_follower_node` | Çizgi izleme modunda çizgiyi takip edecek hız komutlarını üretir. |
+| `mode_manager_node` | Robotun sürüş modunu yönetir; hangi hız komutunun motorlara gideceğine karar verir. |
+| `robot_state_publisher` | Robotun parçalarının (tekerlek, lidar, sensörler) birbirine göre konumunu yayınlar. |
+@endtable
+
+### 1.3. Gözle: Topic ve Mesaj (Message) — Yayıncı (Publisher) ve Abone (Subscriber)
+
+Düğümler birbiriyle çoğunlukla **topic** adı verilen iletişim kanalları üzerinden konuşur. Topic'i bir radyo kanalına benzetebiliriz: Radyo istasyonu yayınını belirli bir frekanstan yapar ve o frekansı açan herkes yayını dinler. İstasyon kimin dinlediğini bilmez, dinleyiciler de istasyonun nerede olduğunu bilmek zorunda değildir. ROS 2'de bir topic'e veri gönderen düğüme **yayıncı** (publisher), o topic'i dinleyen düğüme **abone** (subscriber) denir. Bir topic'in birden fazla yayıncısı ve abonesi olabilir.
+
+Topic adları `/` işaretiyle başlar; örneğin lidar verisi `/scan` topic'inde yayınlanır. Topic üzerinden gönderilen her veri paketine **mesaj** (message) denir. Her topic'in tek bir mesaj tipi vardır. Mesaj tipi, mesajın içinde hangi alanların bulunacağını belirleyen bir form gibidir. Lidar mesajının tipi `sensor_msgs/msg/LaserScan` olup içinde ölçüm açıları ve her yöndeki uzaklıklar gibi alanlar bulunur. Bir yayıncı ile abonenin anlaşabilmesi için ikisinin de aynı topic adını ve aynı mesaj tipini kullanması gerekir.
+
+@fig sekiller/h1/orijinal/sekil_1_2.png | Şekil 1.2 — Lidar düğümünün /scan topic'ine yayınladığı mesajları üç abonenin dinlemesi | 6.0
+
+Sensörler verilerini genellikle düzenli aralıklarla yayınlar. Bir topic'te saniyede kaç mesaj yayınlandığı **hertz** (Hz) ile ifade edilir. UGV robotunda lidar saniyede yaklaşık 8 tarama, tekerlek odometrisi saniyede yaklaşık 50 mesaj yayınlar. Bu hafta bu sayıları kendiniz ölçeceksiniz.
+
+@table Tablo 1.4 — UGV robotunun önemli topic'leri | 2300,3900,3500
+| Topic | Mesaj tipi | İçeriği |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Motorlara giden hız komutu |
+| `/wheel/odom` | `nav_msgs/msg/Odometry` | Tekerleklerden hesaplanan konum ve hız |
+| `/imu/data_raw` | `sensor_msgs/msg/Imu` | IMU'nun ölçtüğü dönüş hızı ve ivme |
+| `/scan` | `sensor_msgs/msg/LaserScan` | Lidarın ölçtüğü uzaklıklar |
+| `/line/state` | `ugv_interfaces/msg/LineState` | Çizgi sensörünün okuması |
+| `/ugv/mode` | `std_msgs/msg/String` | Robotun o anki sürüş modu |
+@endtable
+
+::: bilgi
+Mesaj tiplerinin adı üç parçadan oluşur: tipin tanımlandığı paket, tür (`msg`) ve tipin adı. `ugv_interfaces/msg/LineState` tipi robotun kendi paketlerinden birinde tanımlanmıştır; `std_msgs`, `sensor_msgs` ve `geometry_msgs` ise ROS 2 ile birlikte gelen standart paketlerdir.
+:::
+
+### 1.4. Gözle: Twist Mesajı — Hız Birimleri ve Pozitif Yönler (REP-103)
+
+Robota "şu hızla git" demek için `geometry_msgs/msg/Twist` mesajı kullanılır. Bu mesaj iki parçadan oluşur: doğrusal hız (linear) ve açısal hız (angular). Her parça x, y ve z eksenleri için birer sayı içerir. Bir mesaj tipinin yapısı `ros2 interface show` komutuyla görülebilir.
+
+@fig sekiller/h1/orijinal/sekil_1_3.png | Şekil 1.3 — Twist mesajının yapısı: doğrusal ve açısal hız için üçer alan | 5.4
+
+Tekerlekli bir kara robotu yana kayamaz, uçamaz ya da yuvarlanamaz. Bu yüzden UGV robotu Twist mesajındaki altı sayıdan yalnızca ikisini kullanır: ileri–geri hızı belirleyen `linear.x` ve robotun kendi etrafında dönme hızını belirleyen `angular.z`. Diğer dört alan sıfır bırakılır.
+
+ROS 2'de bütün robotların aynı kurallarla konuşması için ortak birimler ve yönler kullanılır. Bu kurallar REP-103 adlı bir standartta yazılıdır. Uzunluklar metre, süreler saniye, açılar **radyan** cinsindendir. Buna göre `linear.x` metre/saniye (m/s), `angular.z` radyan/saniye (rad/s) birimindedir. Radyan, açıyı ölçmenin dereceden farklı bir yoludur: Tam tur 360 derece ya da yaklaşık 6,28 radyandır (2π). Dolayısıyla 1 radyan yaklaşık 57 derecedir.
+
+**Derece**
+
+@table Tablo 1.5 — Sık kullanılan açıların radyan karşılıkları | 4850,4850
+| Derece | Radyan |
+| 45° | 0,785 (π/4) |
+| 90° | 1,571 (π/2) |
+| 180° | 3,142 (π) |
+| 360° | 6,283 (2π) |
+@endtable
+
+Yönler robotun kendi gövdesine göre tanımlanır: x ekseni robotun önünü, y ekseni sol tarafını, z ekseni yukarıyı gösterir. Bu yüzden `linear.x` pozitif olduğunda robot ileri, negatif olduğunda geri gider. Dönüşlerde sağ el kuralı geçerlidir: Sağ elinizin başparmağını yukarı, yani z ekseni yönünde tuttuğunuzda diğer parmaklarınızın kıvrıldığı yön pozitif dönüş yönüdür. Buna göre `angular.z` pozitif olduğunda robot sola, yani saatin dönme yönünün tersine döner.
+
+@fig sekiller/h1/orijinal/sekil_1_4.png | Şekil 1.4 — Robotun gövde eksenleri ve Twist mesajında pozitif yönler | 5.6
+
+@table Tablo 1.6 — Robotun kullandığı iki alanın işaretleri ve birimleri | 1700,3300,3100,1600
+| Alan | Pozitif değer | Negatif değer | Birim |
+| `linear.x` | İleri | Geri | m/s |
+| `angular.z` | Sola dönüş (saat yönünün tersi) | Sağa dönüş (saat yönü) | rad/s |
+@endtable
+
+Tekerlek hızlarının bu iki değerden nasıl hesaplandığı ve robotun farklı komutlarla nasıl hareket ettiği 3. haftanın konusudur. Bu hafta yalnızca robotu güvenle sürebilmek için birimleri ve işaretleri bilmek yeterlidir.
+
+::: hata
+Açısal hızı derece cinsinden yazmak sık yapılan bir hatadır. `angular.z` değerine 90 yazan biri robotun saniyede 90 derece döneceğini düşünür; oysa bu, saniyede 90 radyan, yani 14 turdan fazla demektir. Komutlara her zaman küçük değerlerle (örneğin 0,1 m/s ve 0,5 rad/s) başlanmalıdır.
+:::
+
+### 1.5. Gözle: Servis (Service) ve Aksiyon (Action)
+
+Topic'ler sürekli akan veriler için idealdir; ancak bazı işler bir kez yapılır ve sonucunun öğrenilmesi gerekir. Robotun sürüş modunu değiştirmek ya da çıkarılan haritayı kaydetmek bu tür işlerdir. Bunun için **servis** (service) kullanılır. Servis, bir restoranda garsona sipariş vermeye benzer: Siparişinizi verirsiniz, yani bir **istek** (request) gönderirsiniz; mutfak siparişi hazırlar ve garson size sonucu getirir, yani bir **yanıt** (response) alırsınız. Servisi çağıran tarafa **istemci** (client), isteği karşılayan düğüme **sunucu** (server) denir.
+
+UGV robotunda sürüş modu `/ugv/set_mode` servisiyle değiştirilir ve bu servisin tipi `ugv_interfaces/srv/SetMode`'dur. Servis tiplerinde istek ve yanıt kısımları `---` çizgisiyle birbirinden ayrılır.
+
+@fig sekiller/h1/orijinal/sekil_1_5.png | Şekil 1.5 — SetMode servis tipi: çizginin üstü istek, altı yanıt | 5.3
+
+Çizginin üstündeki istek kısmında tek bir alan vardır: `mode`. Bu alana `idle`, `manual`, `line` ya da `nav` yazılır. Çizginin altındaki yanıt kısmında işlemin başarılı olup olmadığını bildiren `success` ve açıklama içeren `message` alanları bulunur. Robotun acil durdurması da bir servisle (`/ugv/estop`), harita kaydı ise 6. haftada kullanılacak `/ugv/save_map` servisiyle yapılır.
+
+Bazı işler ise bir anda bitmez. Robotun haritadaki bir hedefe gitmesi dakikalar sürebilir; bu sürede robotun ne kadar yol kaldığını bildirmesi ve gerekirse görevin iptal edilebilmesi istenir. Bu tür uzun süren görevler için **aksiyon** (action) kullanılır. Aksiyonu internetten verilen bir siparişin kargo takibine benzetebiliriz: Siparişi verirsiniz (hedef, goal), kargo yoldayken "dağıtıma çıktı" gibi bilgiler alırsınız (geri bildirim, feedback), sonunda "teslim edildi" bilgisi gelir (sonuç, result). İsterseniz siparişi yolda iptal edebilirsiniz. 9. haftada kullanılacak Nav2 navigasyon sistemi robotu hedefe `navigate_to_pose` adlı bir aksiyonla götürür; RViz2'de haritaya hedef koyduğunuzda arka planda bu aksiyon çalışır.
+
+@fig sekiller/h1/orijinal/sekil_1_6.png | Şekil 1.6 — Servisin istek–yanıt ve aksiyonun hedef–geri bildirim–sonuç iletişimiTablo 1.7 — Topic, servis ve aksiyonun karşılaştırılması | 6.0
+
+@table  | 2100,2500,2500,2600
+| Özellik | Topic | Servis | Aksiyon |
+| İletişim biçimi | Sürekli yayın | Tek istek, tek yanıt | Hedef, geri bildirimler, sonuç |
+| Ne zaman kullanılır? | Sürekli değişen veri | Hemen biten işler | Uzun süren, iptal edilebilir görevler |
+| UGV örneği | `/scan`, `/cmd_vel/teleop` | `/ugv/set_mode`, `/ugv/estop` | `navigate_to_pose` (Nav2) |
+@endtable
+
+**Not**
+
+::: not
+Bu hafta aksiyonlar yalnızca kavram olarak tanıtılmaktadır. Aksiyonların kullanımı Nav2 ile birlikte 9. haftada uygulanacaktır.
+:::
+
+### 1.6. Gözle: Parametreler (Parameters)
+
+Bir düğümün davranışını belirleyen ayarlara **parametre** (parameter) denir. Parametreleri bir müzik setinin ses ve ton düğmelerine benzetebiliriz: Cihazın içini açmadan, yalnızca düğmeleri çevirerek davranışını değiştirirsiniz. Düğümlerde de parametreler sayesinde kodu değiştirmeden bir hız sınırını, bir mesafeyi ya da bir katsayıyı ayarlamak mümkündür.
+
+Her düğümün kendi parametreleri vardır ve her parametrenin bir adı, bir tipi (tam sayı, ondalıklı sayı, metin ya da doğru/yanlış) ve bir değeri bulunur. Parametreler genellikle düğüm başlarken bir YAML ayar dosyasından okunur; düğüm çalışırken de komut satırından okunup değiştirilebilir. UGV robotunun ayarları `control.yaml` gibi dosyalarda tutulur. Tablo 1.8 bu ayarlardan bazılarını göstermektedir.
+
+@table Tablo 1.8 — UGV robotunun bazı parametreleri ve değerleri | 2350,2750,1300,3300
+| Düğüm | Parametre | Değer | Anlamı |
+| `line_follower_node` | `speed` | 0,10 | Çizgi izlerken kullanılacak hız (m/s) |
+| `line_follower_node` | `kp`, `kd` | 30,0 ve 0,6 | Çizgi izleme katsayıları (5. haftada öğrenilecek) |
+| `mode_manager_node` | `safety.stop_distance` | 0,15 | Lidar freninin durma mesafesi (m) |
+| `mode_manager_node` | `cmd_timeout` | 0,5 | Komut gelmezse robotun duracağı süre (s) |
+@endtable
+
+::: hata
+Çalışan bir düğümün parametresini değiştirmek, düğümün yeni değeri kullanacağı anlamına gelmez. Bazı düğümler parametrelerini yalnızca başlarken bir kez okur. Örneğin `line_follower_node` düğümünün `speed` parametresi çalışırken değiştirildiğinde komut satırı "başarılı" yanıtı verir ama robotun hızı değişmez; yeni değer ancak düğüm yeniden başlatıldığında geçerli olur. 2.5'te bu durumu kendi düğümünüzde göreceksiniz.
+:::
+
+### 1.7. Gözle: Paket (Package), Çalışma Alanı (Workspace) ve colcon ile Derleme (Build)
+
+ROS 2'de düğümler ve ayar dosyaları **paket** (package) adı verilen klasörlerin içinde düzenlenir. Paketi, bir uygulamaya ait her şeyin içinde bulunduğu bir kutu gibi düşünebilirsiniz. UGV robotunun yazılımı da adları `ugv_` ile başlayan on bir paketten oluşur: Motor ve odometri işleri `ugv_base`, çizgi sensörü ve çizgi izleme `ugv_line`, sürüş modları `ugv_control` paketindedir. Bu hafta siz de kendi paketinizi oluşturacaksınız ve dönem boyunca yazacağınız bütün düğümler bu pakete eklenecektir.
+
+Python ile yazılan bir pakette iki önemli dosya bulunur. **package.xml** paketin kimlik kartıdır: Paketin adını, açıklamasını, sahibini ve çalışmak için ihtiyaç duyduğu diğer paketleri, yani **bağımlılıklarını** (dependencies) içerir. **setup.py** ise paketin nasıl kurulacağını ve hangi düğümün hangi adla çalıştırılacağını tanımlar. Düğümlerin Python dosyaları, paketle aynı adı taşıyan iç klasörde durur.
+
+Paketler bir **çalışma alanı** (workspace) içinde bulunur. Çalışma alanı, içinde `src` (source, kaynak) klasörü olan bir ana klasördür ve paketler `src` klasörüne konur. **colcon** adlı araç, çalışma alanındaki paketleri derler (build) ve çalıştırılmaya hazır hale getirir. Derleme sonunda çalışma alanında üç klasör oluşur: ara dosyalar için `build`, kurulmuş paketler için `install`, kayıtlar için `log`. Geliştirme ortamında çalışma alanı, robot yazılımının bulunduğu `/home/workdir` klasörüdür; sizin paketiniz de robotun paketleriyle yan yana `src` klasörüne eklenecektir.
+
+@fig sekiller/h1/orijinal/sekil_1_7.png | Şekil 1.7 — Geliştirme ortamındaki çalışma alanının klasör yapısı | 5.8
+
+Derleme bittikten sonra terminalin yeni paketleri tanıması gerekir. Bunun için `source install/setup.bash` komutu çalıştırılır; bu komut terminale kurulu paketlerin nerede olduğunu bildirir. Geliştirme ortamı bu işi açılan her yeni terminalde sizin yerinize yapar. Ancak yeni bir paket oluşturup derlediğinizde, açık olan terminalde bu komutu bir kez kendiniz çalıştırmalısınız.
+
+::: bilgi
+Python dosyaları derlenmeden de çalışabilir; peki colcon neden gerekir? colcon, paketi ROS 2'nin bulabileceği yere kurar ve setup.py'de tanımlanan düğümleri `ros2 run` ile çalıştırılabilir hale getirir. `--symlink-install` seçeneğiyle derlenen bir pakette Python dosyalarında yaptığınız değişiklikler yeniden derlemeden geçerli olur; ancak setup.py'ye yeni bir düğüm eklediğinizde paket yeniden derlenmelidir.
+:::
+
+### 1.8. Gözle: Launch Dosyası (Launch File) ve Başlatma Argümanları (Launch Arguments)
+
+Tek bir düğüm `ros2 run <paket> <düğüm>` komutuyla çalıştırılır. Ancak UGV robotu çalışırken on üç düğüm aynı anda çalışır; her birini ayrı bir terminalde başlatmak hem zahmetli hem de hataya açıktır. **Launch dosyası** (launch file), birden fazla düğümü gerekli ayarlarıyla birlikte tek komutla başlatan bir Python dosyasıdır. Bir orkestra şefinin tek işaretiyle bütün müzisyenlerin çalmaya başlaması gibi, launch dosyası da bütün düğümleri birlikte başlatır. Launch dosyaları `ros2 launch <paket> <dosya>` komutuyla çalıştırılır.
+
+Launch dosyaları **başlatma argümanları** (launch arguments) ile farklı biçimlerde çalıştırılabilir. Argümanlar komutun sonuna `ad:=değer` biçiminde eklenir. Örneğin simülasyonu Gazebo penceresi açılmadan başlatmak için `gui:=false`, navigasyon sistemini de çalıştırmak için `nav:=true` yazılır. Bir launch dosyasının hangi argümanları kabul ettiği `--show-args` seçeneğiyle listelenebilir.
+
+@table Tablo 1.9 — Simülasyon launch dosyasının (sim.launch.py) bazı argümanları | 1500,2300,3900,2000
+| Argüman | Değerler | Görevi | Kullanılacağı hafta |
+| `gui` | true / false | Gazebo penceresini açar ya da kapatır | — |
+| `line` | true / false | Çizgi sensörünü ve çizgi izlemeyi çalıştırır | 5. hafta |
+| `slam` | true / false | Haritalama yazılımını (slam_toolbox) çalıştırır | 6. hafta |
+| `slam_mode` | mapping / localization | Harita çıkarma ya da kayıtlı haritada konum bulma | 6 ve 7. hafta |
+| `map` | dosya yolu | Konum bulmada kullanılacak kayıtlı harita | 7. hafta |
+| `nav` | true / false | Nav2 navigasyon sistemini çalıştırır | 9. hafta |
+@endtable
+
+Bu derste launch dosyası yazılmayacak; robotun hazır launch dosyaları argümanlarla kullanılacaktır. Geliştirme ortamındaki `task sim` komutu aslında `ros2 launch ugv_simulation sim.launch.py` komutunu çalıştırır. Bu komuta argüman vermek için argümanlar `--` işaretinden sonra yazılır: `task sim -- nav:=true`.
+
+### 1.9. Gözle: UGV Robotunun Düğüm Grafiği (ROS Graph) ve Sürüş Modları (Drive Modes)
+
+UGV robotu, T3 Gemstone O1 kartıyla çalışan, iki tekerlekli bir kara robotudur. Robotun donanımındaki her parçanın ROS 2'de bir karşılığı vardır.
+
+@table Tablo 1.10 — UGV robotunun donanımı ve ROS 2'deki karşılıkları | 3000,3800,2900
+| Bileşen | Görevi | ROS 2'deki karşılığı |
+| T3 Gemstone O1 | Robotun bilgisayarı; Ubuntu 24.04 ve ROS 2 Jazzy çalıştırır | Bütün düğümler bu kartta çalışır |
+| 2 enkoderli DC motor ve L298N motor sürücü | Tekerlekleri döndürür; enkoderler dönüşü ölçer | `/cmd_vel` komutunu alır, `/wheel/odom` yayınlar |
+| ICM-20948 IMU | Dönüş hızını ve ivmeyi ölçer | `/imu/data_raw` |
+| RPLIDAR A1 lidar | Çevredeki engellerin uzaklığını 360 derece ölçer | `/scan` |
+| QTR-8A çizgi sensörü ve Deneyap Mini v2 | Zemindeki siyah çizgiyi 8 noktadan algılar | `/line/state` |
+| 3S Li-Po pil (11,1 V) | Robotun bütün parçalarını besler | — |
+@endtable
+
+Düğümlerin ve aralarındaki topic'lerin bütününe **düğüm grafiği** (ROS graph) denir. Robotun grafiğinde en önemli yol, hız komutunun motorlara giden yoludur. UGV robotunda hız komutları üç farklı kaynaktan gelir ve hepsi önce `mode_manager_node` düğümüne ulaşır: Elle sürüş komutları `/cmd_vel/teleop`, çizgi izleme komutları `/cmd_vel/line`, navigasyon komutları `/cmd_vel/nav` topic'inden gelir. `mode_manager_node`, robotun o anki **sürüş moduna** (drive mode) bakar ve yalnızca o moda ait komutu `/cmd_vel` topic'ine aktarır. Motorları süren düğüm de yalnızca `/cmd_vel` topic'ini dinler.
+
+@fig sekiller/h1/orijinal/sekil_1_8.png | Şekil 1.8 — Hız komutlarının mode_manager_node üzerinden motorlara ulaşması | 6.1
+
+@table Tablo 1.11 — UGV robotunun sürüş modları | 1500,2800,5400
+| Mod | Motorlara giden komut | Ne zaman kullanılır? |
+| `idle` | Hiçbiri (robot durur) | Robot ilk açıldığında ve acil durdurmadan sonra |
+| `manual` | `/cmd_vel/teleop` | Web arayüzünden, klavyeden ya da komut satırından elle sürüş |
+| `line` | `/cmd_vel/line` | Çizgi izleme |
+| `nav` | `/cmd_vel/nav` | Nav2 ile haritadaki bir hedefe gitme |
+@endtable
+
+Sürüş modu `/ugv/set_mode` servisiyle değiştirilir. Robotun güvenliği için `mode_manager_node` şu kuralları da uygular:
+
+@term Zaman aşımı | Seçili moddaki kaynaktan 0,5 saniye boyunca komut gelmezse robot durur. Bu yüzden hız komutları bir kez değil, saniyede birkaç kez sürekli gönderilmelidir.
+
+@term Elle müdahale | Robot başka bir moddayken `/cmd_vel/teleop` topic'ine sıfırdan farklı bir komut gelirse robot kendiliğinden `manual` moda geçer. Böylece robota her an elle müdahale edilebilir.
+
+@term Acil durdurma | `/ugv/estop` servisiyle etkinleştirilir. Robotu anında durdurur ve modu `idle` yapar; acil durdurma kaldırılmadan robot hareket etmez.
+
+@term Lidar freni | Lidar, gidiş yönünde 35 santimetreden yakın bir engel gördüğünde robotu yavaşlatır, 15 santimetreye gelince durdurur.
+
+::: hata
+Robotu sürmek için `/cmd_vel` topic'ine doğrudan yayın yapmak sık yapılan bir hatadır. `mode_manager_node` bu topic'e saniyede 20 kez kendi komutunu yayınladığı için sizin komutunuz bu komutlarla karışır ve robot ya hiç ilerlemez ya da kesik kesik hareket eder. Elle sürüş komutları her zaman `/cmd_vel/teleop` topic'ine gönderilmelidir.
+:::
+
+Robotun bir de web arayüzü vardır. Robot çalışırken aynı ağdaki bir bilgisayarın tarayıcısında `http://<robot-ip>:8000` adresi açılarak robot sürülebilir, modu değiştirilebilir ve sensörleri izlenebilir; simülasyonda bu adres `http://localhost:8000` olur. Web arayüzü de arka planda aynı topic'leri ve servisleri kullanır.
+
+### 1.10. Gözle: Gazebo Simülasyonu ve RViz2
+
+Bir robot programını her seferinde gerçek robotta denemek hem zaman alır hem de risklidir; hatalı bir komut robotu duvara çarptırabilir. **Gazebo**, robotların ve çevrelerinin bilgisayarda canlandırıldığı bir simülasyon programıdır. Gazebo'da yer çekimi, sürtünme ve çarpışmalar hesaplanır; robotun lidarı, IMU'su ve çizgi sensörü de sanal olarak çalışır. Derste Gazebo'nun Harmonic sürümü kullanılmaktadır.
+
+Simülasyonun en büyük avantajı gerçek robotla aynı topic'leri kullanmasıdır. Gazebo, gerçek robottaki motor, IMU ve lidar düğümlerinin yerine geçer; diğer bütün düğümler hiçbir değişiklik olmadan çalışır. Bu sayede simülasyonda yazdığınız bir düğüm gerçek robotta da aynı şekilde çalışır. UGV simülasyonunda robot, içinde masalar, duvarlar ve yerde siyah bir çizgi pisti bulunan bir ofis dünyasında, çizgi pistinin üzerinde başlar.
+
+@table Tablo 1.12 — Gerçek donanımın simülasyondaki karşılıkları | 2600,4300,2800
+| Gerçek donanım | Simülasyondaki karşılığı | Topic |
+| Motorlar ve enkoderler | Gazebo'nun diferansiyel sürüş eklentisi | `/cmd_vel` → `/wheel/odom` |
+| ICM-20948 IMU | Gazebo IMU sensörü | `/imu/data_raw` |
+| RPLIDAR A1 | Gazebo lidar sensörü | `/scan` |
+| QTR-8A çizgi sensörü | Aşağı bakan sanal kamera ve `line_sensor_sim` düğümü | `/line/state` |
+@endtable
+
+**RViz2** ise robotun "aklındakileri" gösteren bir görselleştirme programıdır. Gazebo sanal dünyanın kendisini gösterir; RViz2 ise robotun o dünyayı nasıl algıladığını gösterir: lidarın gördüğü noktalar, robotun kendi konumunu nerede sandığı, çıkardığı harita. Gerçek robotla çalışırken Gazebo yoktur ama RViz2 her zaman kullanılır.
+
+@fig sekiller/h1/orijinal/sekil_1_9.png | Şekil 1.9 — Gazebo, robotun düğümleri ve RViz2 arasındaki veri akışı | 6.0
+
+RViz2'de her veri türü bir **görüntü** (display) olarak eklenir: robot modeli için RobotModel, lidar için LaserScan, odometri için Odometry, harita için Map. Verilerin hangi koordinat çerçevesine göre çizileceği **Fixed Frame** ayarıyla seçilir. Koordinat çerçeveleri 2. haftanın konusudur; bu hafta Fixed Frame olarak `odom` seçmek yeterlidir.
+
+### 1.11. Gözle: Robota Ağ Üzerinden Bağlanma ve ROS_DOMAIN_ID
+
+ROS 2 düğümlerinin aynı bilgisayarda olması gerekmez. Robot ile bilgisayarınız aynı kablosuz ağa bağlıysa robottaki düğümler ile bilgisayarınızdaki düğümler birbirini kendiliğinden bulur ve konuşmaya başlar. Böylece robottaki lidarın verisini kendi bilgisayarınızda görebilir, bilgisayarınızda yazdığınız bir düğümle robota komut gönderebilirsiniz.
+
+Ancak sınıfta birden fazla robot aynı ağdayken bir sorun ortaya çıkar: Bütün robotların düğümleri birbirini bulur ve bir grubun gönderdiği komut başka bir grubun robotunu hareket ettirebilir. Bunu önlemek için her robota farklı bir **ROS_DOMAIN_ID** numarası verilir. Bu numarayı telsiz kanallarına benzetebiliriz: Aynı kanala ayarlı telsizler birbirini duyar, farklı kanaldakiler duymaz. Bilgisayarınızın robotunuzla konuşabilmesi için terminalde robotunuzla aynı numarayı ayarlamanız gerekir. Örneğin 3 numaralı robota bağlanmak için `export ROS_DOMAIN_ID=3` komutu çalıştırılır.
+
+@fig sekiller/h1/orijinal/sekil_1_10.png | Şekil 1.10 — Farklı ROS_DOMAIN_ID numaralarıyla aynı ağda çalışan iki grup | 5.8
+
+Bu ayar yalnızca komutun yazıldığı terminalde geçerlidir ve yeni açılan her terminalde yeniden yapılmalıdır. Aynı kural simülasyon için de geçerlidir: Sınıftaki bilgisayarlar aynı numarayla simülasyon çalıştırırsa simülasyonlar birbirine karışır. Bu yüzden eğitmen her bilgisayara da ayrı bir numara verir.
+
+::: hata
+ROS_DOMAIN_ID ayarlamayı unutan bir öğrenci `ros2 topic list` komutunda robotunun topic'lerini göremez ya da daha kötüsü, aynı numarayı kullanan başka bir grubun robotuna komut gönderir. Robotla çalışmaya başlamadan önce `ros2 topic echo /ugv/mode --once` gibi bir komutla doğru robota bağlandığınızı kontrol edin.
+:::
+
+::: not
+Robot ve bilgisayardaki ugv-ros yazılımının sürümü aynı olmalıdır; aksi halde robotun kendi mesaj tipleri iki tarafta farklı tanımlanmış olabilir ve iletişim sorun çıkarabilir. Bazı okul ve kurum ağları cihazların birbirini görmesini engellediği için robotlar için ayrı bir kablosuz erişim noktası kullanılması önerilir.
+:::
+
+### 1.12. Gözle: Robotla Çalışırken Güvenlik
+
+Robot programlamanın en heyecan verici yanı, yazdığınız kodun gerçek dünyada bir şeyi hareket ettirmesidir. Ancak bu, sorumluluk da getirir: Hatalı bir komut robotun bir masadan düşmesine, birine çarpmasına ya da kendine zarar vermesine yol açabilir. Bu yüzden robotla çalışırken önce güvenlik düşünülür.
+
+UGV robotu 3S Li-Po pille çalışır. Li-Po piller küçük boyutlarına göre çok enerji depolar; yanlış kullanıldıklarında ısınabilir, şişebilir ve yanabilir. Pil yalnızca eğitmen gözetiminde, balanslı şarj cihazıyla ve Li-Po güvenlik çantası içinde şarj edilir; gözetimsiz şarj yapılmaz. Şişmiş, ezilmiş ya da ısınan bir pil kullanılmaz. Pile takılı düşük gerilim alarmı öttüğünde robot kapatılır ve pil değiştirilir. Robot kapatılırken önce işletim sistemi kapatılır, kartın ışıkları söndükten sonra pil çıkarılır; pil robotta takılı bırakılmaz.
+
+Robotun ilk denemeleri düşük hızla (en fazla 0,1 m/s) ve geniş, engelsiz bir alanda yapılır. Robot masa üzerinde çalıştırılmaz; lidar freni alçak cisimleri, merdiven boşluklarını ve masa kenarlarını göremez. Yeni bir kodu ilk kez denerken robotu bir destek üzerine koyup tekerleklerini yerden kesmek en güvenli yoldur. Robot hareket ederken eller tekerleklerden uzak tutulur ve lidarın lazerine uzun süre yakından bakılmaz.
+
+Robotu durdurmanın üç yolu vardır: web arayüzündeki **EMERGENCY STOP** düğmesi (ya da Boşluk tuşu), komut satırından `ros2 service call /ugv/estop std_srvs/srv/SetBool "{data: true}"` komutuyla acil durdurma servisi ve son çare olarak robotun güç anahtarı. Acil durdurma `{data: false}` ile kaldırılır.
+
+::: guvenlik
+Robot hareket ederken herkes robotun yolundan uzak durur ve bir kişi her zaman acil durdurmaya hazır bekler. Robottan beklenmedik bir davranış görüldüğünde önce robot durdurulur, sonra nedeni araştırılır. Li-Po pil gözetimsiz şarj edilmez; şişmiş ya da hasarlı pil kullanılmaz. Ayrıntılı kurallar için robotun "Pil ve Kullanım Güvenliği" kılavuzu okunmalıdır.
+:::
+
+### 1.13. Uygula: Geliştirme Ortamını (Development Environment) Kur ve Simülasyonu Başlat
+
+Bu adımda bilgisayarınızda ROS 2 Jazzy'nin kurulu olduğu geliştirme ortamını açacak ve UGV robotunu Gazebo simülasyonunda başlatacaksınız. **Geliştirme ortamı** (development environment), içinde Ubuntu 24.04, ROS 2 Jazzy, Gazebo ve robot yazılımının bulunduğu, bilgisayarınızda çalışan ayrı bir Linux ortamıdır. Robot yazılımı `ugv-ros` adlı klasördedir ve geliştirme ortamının içinde `/home/workdir` olarak görünür. Ortama `task box` komutuyla girilir; ortamın içindeki terminalin satır başında `distrobox:workdir>` yazar. Ortamın ilk kurulumu eğitmen tarafından yapılmış olmalıdır.
+
+::: yonerge Uygula — Yönerge 1: Geliştirme ortamına gir ve simülasyonu başlat | 25 dk
+Düzenek: Geliştirme ortamı kurulu bilgisayar
+1. Bir terminal açın ve robot yazılımının klasörüne geçin (örneğin `cd ~/ugv-ros`).
+2. `devbox shell` ve ardından `task box` komutlarıyla geliştirme ortamına girin.
+3. Eğitmenin bilgisayarınıza verdiği numarayı ayarlayın: `export ROS_DOMAIN_ID=<numara>`.
+4. `task sim` komutuyla simülasyonu başlatın. İlk çalıştırmada paketler derleneceği için birkaç dakika bekleyin.
+5. Açılan Gazebo penceresinde robotu, ofis dünyasını ve çizgi pistini bulun.
+6. Tarayıcıda `http://localhost:8000` adresini açarak robotun web arayüzüne bağlanın.
+7. İkinci bir terminalde ortama girip `ros2 launch ugv_simulation sim.launch.py --show-args` komutuyla simülasyonun argümanlarını listeleyin.
+Çıktı: Gazebo'da çalışan UGV simülasyonu ve tarayıcıda açılan web arayüzü.
+Kabul:
+- [ ] Gazebo penceresinde robot çizgi pistinin üzerinde görünüyor.
+- [ ] Web arayüzünün bağlantı göstergesi yeşil.
+- [ ] Simülasyonun başlatma argümanları listelenebiliyor.
+:::
+
+% YER TUTUCU: [Ekran görüntüsü: Gazebo'da ofis dünyası ve çizgi pistindeki UGV robotu]
+
+% YER TUTUCU ŞEKİL: Şekil 1.11 — UGV robotunun Gazebo'daki ofis dünyasında çizgi pistinin üzerinde başlaması
+
+::: ipucu
+Geliştirme ortamında açtığınız her yeni terminalde ROS 2 ve robot paketleri otomatik olarak tanıtılır, ancak ROS_DOMAIN_ID ayarı yapılmaz. Yeni bir terminal açtığınızda önce ortama girip ardından `export ROS_DOMAIN_ID=<numara>` komutunu çalıştırmayı alışkanlık edinin.
+:::
+
+### 1.14. Uygula: Çalışan Sistemi ros2 Komut Satırı Araçlarıyla (CLI) İncele
+
+Simülasyon çalışırken arka planda düğümler, topic'ler ve servisler çalışır. ROS 2, bu sistemi incelemek için `ros2` ile başlayan komut satırı araçları (CLI, command line interface) sunar. Bu araçlar dersin bütün haftalarında bir şeyin çalışıp çalışmadığını kontrol etmek için kullanılacaktır.
+
+@table Tablo 1.13 — Dersin her haftasında kullanılacak ros2 komutları | 3900,5800
+| Komut | Ne işe yarar? |
+| `ros2 node list` | Çalışan düğümleri listeler. |
+| `ros2 node info <düğüm>` | Bir düğümün yayınladığı ve dinlediği topic'leri, sunduğu servisleri gösterir. |
+| `ros2 topic list -t` | Topic'leri mesaj tipleriyle birlikte listeler. |
+| `ros2 topic echo <topic>` | Bir topic'teki mesajları ekrana yazar. |
+| `ros2 topic hz <topic>` | Bir topic'te saniyede kaç mesaj yayınlandığını ölçer. |
+| `ros2 interface show <tip>` | Bir mesaj ya da servis tipinin alanlarını gösterir. |
+| `ros2 param list / get / set` | Bir düğümün parametrelerini listeler, okur ya da değiştirir. |
+| `rqt_graph` | Düğüm grafiğini çizer. |
+@endtable
+
+Simülasyon çalışırken ikinci bir terminal açıp geliştirme ortamına girin ve ROS_DOMAIN_ID ayarını yapın. İlk olarak çalışan düğümlere bakalım.
+
+@fig sekiller/h1/orijinal/sekil_1_12.png | Şekil 1.12 — Simülasyon çalışırken ros2 node list komutunun çıktısı | 3.3
+
+Listede Tablo 1.3'teki düğümlerin bir kısmını tanıyacaksınız. Simülasyonda motor, IMU ve lidar düğümleri yoktur, çünkü bu işleri Gazebo yapar; Gazebo ile ROS 2 arasındaki köprüyü `gz_bridge` kurar. `launch_ros_` ve `transform_listener_impl_` ile başlayan düğümler ROS 2'nin kendi yardımcı düğümleridir. Web arayüzü açıksa listede `rosbridge_websocket` ve `robot_pose_node` düğümleri de görünür.
+
+Bir topic'teki mesajları görmek için `ros2 topic echo` kullanılır. Örneğin `ros2 topic echo /line/state --once` komutu çizgi sensörünün tek bir mesajını gösterir. Çıktıdaki `sensors` alanında soldan sağa 8 sensörün çizgiyi görüp görmediği (true ya da false), `detected` alanında ise en az bir sensörün çizgiyi görüp görmediği yazar. Mesajın alanlarının ne anlama geldiği `ros2 interface show ugv_interfaces/msg/LineState` komutuyla açıklamalarıyla birlikte görülebilir.
+
+::: yonerge Uygula — Yönerge 2: Düğümleri, topic'leri ve mesajları incele | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. `ros2 node list` ile çalışan düğümleri listeleyin.
+2. `ros2 node info /mode_manager_node` komutuyla bu düğümün dinlediği (Subscribers) ve yayınladığı (Publishers) topic'leri bulun.
+3. `ros2 topic list -t` komutuyla topic'leri mesaj tipleriyle birlikte listeleyin.
+4. `ros2 topic echo /line/state --once` ile çizgi sensörünün bir mesajını inceleyin; hangi sensörlerin çizgiyi gördüğünü not edin.
+5. `ros2 topic hz` komutuyla Tablo 1.14'teki topic'lerin yayın sıklığını ölçün. Ölçümü Ctrl+C ile durdurun.
+6. `ros2 param get /mode_manager_node safety.stop_distance` komutuyla lidar freninin durma mesafesini okuyun.
+7. `rqt_graph` komutuyla düğüm grafiğini açın; `/cmd_vel` topic'ine hangi düğümlerin bağlı olduğunu inceleyin.
+Çıktı: Doldurulmuş Tablo 1.14 ve robotun düğüm grafiğinin ekran görüntüsü.
+Kabul:
+- [ ] Çalışan düğümler ve topic'ler listelenebiliyor.
+- [ ] `/line/state` mesajındaki alanlar açıklanabiliyor.
+- [ ] Tablo 1.14'teki sıklıklar ölçülüp kaydedilmiş.
+:::
+
+@table Tablo 1.14 — Simülasyondaki bazı topic'lerin ölçüm tablosu | 2200,3000,2500,2000
+| Topic | Mesaj tipi | Yayıncı düğüm | Ölçülen sıklık (Hz) |
+| `/scan` |  |  |  |
+| `/imu/data_raw` |  |  |  |
+| `/wheel/odom` |  |  |  |
+| `/line/state` |  |  |  |
+| `/cmd_vel` |  |  |  |
+@endtable
+
+::: ipucu
+Komutları yazarken Tab tuşundan yararlanın: `ros2 topic echo /li` yazıp Tab tuşuna bastığınızda topic adı tamamlanır. Yeni başlattığınız bir düğüm listede hemen görünmezse birkaç saniye bekleyip komutu tekrarlayın; düğümlerin birbirini bulması kısa bir süre alabilir.
+:::
+
+### 1.15. Uygula: Servisle Sürüş Modunu Değiştir ve Robotu Sür
+
+Bu adımda robotu bir servis çağrısı ve bir topic yayınıyla komut satırından süreceksiniz. Komut satırından bir servisi çağırmak için `ros2 service call`, bir topic'e mesaj yayınlamak için `ros2 topic pub` komutu kullanılır. Her iki komutta da mesajın içeriği süslü parantez içinde, alan adı ve değeri yazılarak verilir.
+
+::: kod
+ros2 service call /ugv/set_mode ugv_interfaces/srv/SetMode "{mode: manual}"
+ros2 topic pub --rate 10 /cmd_vel/teleop geometry_msgs/msg/Twist 
+    "{linear: {x: 0.1}, angular: {z: 0.0}}"
+:::
+
+İlk komut `/ugv/set_mode` servisine `mode` alanı `manual` olan bir istek gönderir. İkinci komut `/cmd_vel/teleop` topic'ine saniyede 10 kez (`--rate 10`) bir Twist mesajı yayınlar. İç içe süslü parantezler mesajın yapısını izler: `linear` içindeki `x` alanı 0,1 m/s, `angular` içindeki `z` alanı 0 rad/s yapılmıştır. Yazılmayan alanlar sıfır kabul edilir.
+
+@fig sekiller/h1/orijinal/sekil_1_13.png | Şekil 1.13 — /ugv/set_mode servis çağrısının çıktısı | 5.7
+
+Yanıttaki `success=True` ve `message='idle -> manual'` ifadeleri, robotun modunun `idle`'dan `manual`'a geçtiğini gösterir.
+
+**Uygula — Yönerge 3: Sürüş modunu değiştir ve robotu sür**   · 20 dk
+
+::: yonerge Uygula — Yönerge 3: Sürüş modunu değiştir ve robotu sür | 20 dk
+Düzenek: Simülasyonu çalışan bilgisayar, iki terminal
+1. `ros2 topic echo /ugv/mode --once` ile robotun o anki modunu okuyun.
+2. `/ugv/set_mode` servisini çağırarak modu `manual` yapın ve yanıtı inceleyin.
+3. `ros2 topic pub --rate 10` komutuyla robotu 0,1 m/s hızla ileri sürün. Gazebo'da robotun hareket ettiğini gözleyin, sonra Ctrl+C ile yayını durdurun.
+4. Aynı komutu `--rate 10` yerine `--once` seçeneğiyle bir kez gönderin. Robotun ne kadar ilerlediğini gözleyin ve nedenini 1.9'daki zaman aşımı kuralıyla açıklayın.
+5. `linear.x` değerini 0, `angular.z` değerini 0.5 yapıp robotun hangi yöne döndüğünü gözleyin; sonucu Tablo 1.6 ile karşılaştırın.
+6. Robot hareket ederken `/ugv/estop` servisini `{data: true}` ile çağırın; robotun durduğunu ve modun `idle` olduğunu doğrulayın. Ardından `{data: false}` ile acil durdurmayı kaldırın.
+7. Modu `line` yaparak robotun çizgi pistini kendi kendine izlemesini gözleyin, sonra modu `idle` yapın.
+Çıktı: Komut satırından sürülen robot ve gözlemlerinizi içeren kısa bir not.
+Kabul:
+- [ ] Servis çağrıları `success=True` yanıtı veriyor.
+- [ ] Robot pozitif `linear.x` ile ileri gidiyor, pozitif `angular.z` ile sola dönüyor.
+- [ ] `--once` ile gönderilen komutta robotun kısa sürede durmasının nedeni açıklanabiliyor.
+- [ ] Acil durdurma robotu durduruyor.
+:::
+
+::: ipucu
+Robot `line` modundayken `/cmd_vel/teleop` topic'ine bir komut gönderirseniz robot kendiliğinden `manual` moda geçer. Bu, robotun her an elle durdurulabilmesi için konmuş bir güvenlik kuralıdır.
+:::
+
+### 1.16. Uygula: RViz2'de Lidar Taramasını (LaserScan) ve Odometriyi (Odometry) Görüntüle
+
+Bu adımda robotun lidarla ne gördüğünü ve kendi konumunu nasıl tahmin ettiğini RViz2'de görüntüleyeceksiniz. RViz2'de bir veriyi görmek için önce Fixed Frame seçilir, sonra **Add** düğmesiyle görüntüler eklenir. Görüntüleri **By topic** sekmesinden seçmek, topic adını ve mesaj tipini doğru eşleştirmenin en kolay yoludur.
+
+::: yonerge Uygula — Yönerge 4: RViz2'de lidar ve odometriyi görüntüle | 15 dk
+Düzenek: Simülasyonu çalışan bilgisayar
+1. Simülasyon çalışırken yeni bir terminalde ortama girin, ROS_DOMAIN_ID ayarını yapın ve `rviz2` komutunu çalıştırın.
+2. Sol paneldeki Global Options altında Fixed Frame değerini `odom` yapın.
+3. Add → By topic sekmesinden `/robot_description` altındaki RobotModel görüntüsünü ekleyin.
+4. `/scan` altındaki LaserScan görüntüsünü ekleyin ve nokta boyutunu (Size) 0,05 yapın; lidar noktalarının duvarların ve masaların çevresinde toplandığını gözleyin.
+5. `/odometry/filtered` altındaki Odometry görüntüsünü ekleyin.
+6. Robotu komut satırından ya da web arayüzünden sürün; lidar noktalarının ve odometri oklarının nasıl değiştiğini gözleyin.
+7. Gazebo ve RViz2 pencerelerini yan yana koyarak iki programın gösterdiklerini karşılaştırın.
+Çıktı: Robot modelini, lidar taramasını ve odometri izini gösteren RViz2 ekranı.
+Kabul:
+- [ ] Fixed Frame `odom` seçili ve görüntülerde hata işareti yok.
+- [ ] Lidar noktaları çevredeki engellerin biçimini gösteriyor.
+- [ ] Robot hareket ettikçe odometri okları ekleniyor.
+:::
+
+% YER TUTUCU: [Ekran görüntüsü: RViz2'de robot modeli, lidar taraması ve odometri okları]
+
+% YER TUTUCU ŞEKİL: Şekil 1.14 — RViz2'de robot modeli, lidar taraması ve odometri izi
+
+::: not
+RViz2'de bir görüntünün yanında hata işareti çıkarsa çoğunlukla Fixed Frame yanlış seçilmiştir ya da topic adı hatalıdır. Koordinat çerçevelerinin anlamı ve `map`, `odom`, `base_link` arasındaki ilişki 2. haftada ayrıntılı olarak ele alınacaktır.
+:::
+
+## 2. TASARLA VE ÜRET
+
+@sure Önerilen süre: 70 dk. Artık robotun ROS 2 tarafını tanıyorsunuz. Şimdi kendi paketinizi oluşturup ilk düğümlerinizi yazacaksınız.
+
+### 2.1. Tasarla: Paketin ve Düğümlerin Topic, Mesaj ve Parametre Planı
+
+Bir düğüm yazmaya başlamadan önce onun sistemle nasıl konuşacağını planlamak gerekir. Bu plan şu soruların yanıtlarıyla yapılır: Düğümün görevi nedir? Hangi topic'leri dinleyecek, hangi topic'lere yayın yapacak? Bu topic'lerde hangi mesaj tipleri kullanılacak? Ne sıklıkla yayın yapacak? Hangi ayarlar parametre olarak dışarıdan değiştirilebilmeli? Bu soruların yanıtları kod yazılmadan önce bir tabloya ve bir grafiğe dökülür.
+
+Bu hafta grubunuzun paketi `deneyap_ugv` adını taşıyacak ve içinde iki düğüm bulunacak. `durum_yayinci` düğümü, grubunuzun çevrimiçi olduğunu bildiren bir metin mesajını düzenli aralıklarla yayınlayacak. `cizgi_izleyici` düğümü ise robotun çizgi sensörünü dinleyip sensörlerin durumunu ekrana yazacak. Bu iki düğüm bir robot görevi yapmaz; amaçları, sonraki haftalarda yazılacak düğümlerin temel parçalarını (yayıncı, abone, zamanlayıcı ve parametre) tanımaktır.
+
+@table Tablo 1.15 — deneyap_ugv paketindeki düğümlerin planı | 2300,3700,3700
+| Özellik | durum_yayinci | cizgi_izleyici |
+| Görevi | Grubun çevrimiçi olduğunu bildirmek | Çizgi sensörünün okumasını ekrana yazmak |
+| Dinlediği topic | — | `/line/state` |
+| Yayınladığı topic | `/deneyap/durum` | — |
+| Mesaj tipi | `std_msgs/msg/String` | `ugv_interfaces/msg/LineState` |
+| Sıklık | Saniyede 1 (`periyot` parametresiyle) | Mesaj geldikçe |
+| Parametreler | `grup_adi`, `periyot` | — |
+@endtable
+
+@fig sekiller/h1/orijinal/sekil_1_15.png | Şekil 1.15 — deneyap_ugv paketinin planlanan düğüm grafiği | 6.0
+
+Adlandırmada ROS 2'nin kurallarına uyulur: Paket, düğüm, topic ve parametre adlarında yalnızca küçük harf, rakam ve alt çizgi kullanılır; Türkçe karakter (ç, ğ, ı, ö, ş, ü) ve boşluk kullanılmaz. Bu yüzden düğümün adı `durum_yayıncı` değil `durum_yayinci` olarak yazılır. Kendi topic'lerinizi robotun topic'lerinden ayırmak için adlarını `/deneyap/` ile başlatmak iyi bir alışkanlıktır. Grubunuzla birlikte bu tabloyu proje defterinize çizin; grup adınızı ve durum mesajınızın metnini belirleyin.
+
+::: bilgi
+Bir yayıncı, yayın yaptığı topic'i kimin dinlediğini bilmez. Bu yüzden `durum_yayinci` düğümünü yazarken henüz bir dinleyici düğüm olmasa bile mesajlar `ros2 topic echo` ile görülebilir. Komut satırı aracı bu sırada geçici bir abone gibi davranır.
+:::
+
+### 2.2. Üret: Python Paketi Oluşturma ve colcon ile Derleme
+
+Paketler `ros2 pkg create` komutuyla oluşturulur. Bu komut paketin klasörlerini ve package.xml, setup.py gibi dosyalarını sizin için hazırlar. Paket, çalışma alanının `src` klasöründe oluşturulur.
+
+::: kod
+cd /home/workdir/src
+ros2 pkg create deneyap_ugv --build-type ament_python --license Apache-2.0 \
+    --dependencies rclpy std_msgs ugv_interfaces --node-name durum_yayinci
+:::
+
+Satırın sonundaki `\` işareti, komutun bir alt satırda devam ettiğini gösterir; komut tek satırda da yazılabilir. Komuttaki seçeneklerin anlamları şöyledir:
+
+@term deneyap_ugv | Paketin adıdır.
+
+@term --build-type ament_python | Paketin Python ile yazılacağını belirtir.
+
+@term --license Apache-2.0 | Paketin hangi lisansla paylaşılacağını belirtir; robot yazılımıyla aynı lisans seçilmiştir.
+
+@term --dependencies | Paketin ihtiyaç duyduğu paketleri package.xml'e yazar: ROS 2'nin Python kütüphanesi `rclpy`, standart mesajlar `std_msgs` ve robotun kendi mesaj tipleri `ugv_interfaces`.
+
+@term --node-name durum_yayinci | Paketle birlikte bu adla basit bir örnek düğüm oluşturur.
+
+Komut, Şekil 1.7'deki `deneyap_ugv` klasörünü oluşturur. Klasörün içinde package.xml, setup.py, setup.cfg, `test` klasörü ve düğümlerin duracağı `deneyap_ugv` iç klasörü bulunur. package.xml dosyasında `--dependencies` seçeneğiyle verilen bağımlılıklar şu satırlarla yer alır:
+
+::: kod
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>ugv_interfaces</depend>
+:::
+
+İleride pakete yeni bir mesaj tipi gerektiren bir düğüm eklendiğinde, örneğin odometri mesajları için `nav_msgs`, buraya yeni bir `<depend>` satırı eklenir. setup.py dosyasının sonundaki `entry_points` bölümü ise `ros2 run` ile çalıştırılacak düğümleri tanımlar:
+
+::: kod
+    entry_points={
+        'console_scripts': [
+            'durum_yayinci = deneyap_ugv.durum_yayinci:main'
+        ],
+    },
+:::
+
+Bu satır, `durum_yayinci` adıyla çalıştırılan düğümün `deneyap_ugv` klasöründeki `durum_yayinci.py` dosyasının `main` fonksiyonu olduğunu söyler. Eşittir işaretinin solundaki ad, `ros2 run` komutunda kullanılacak addır. Paketi derlemek ve örnek düğümü çalıştırmak için çalışma alanının ana klasörüne dönülür:
+
+::: kod
+cd /home/workdir
+colcon build --symlink-install --packages-select deneyap_ugv
+source install/setup.bash
+ros2 run deneyap_ugv durum_yayinci
+:::
+
+`--packages-select` seçeneği yalnızca sizin paketinizi derler; robotun paketleri simülasyon başlatılırken zaten derlenmiştir. `--symlink-install` seçeneği sayesinde Python dosyalarında yapacağınız değişiklikler yeniden derlemeden geçerli olur.
+
+::: yonerge Üret — Yönerge 5: Paketi oluştur, derle ve çalıştır | 15 dk
+Düzenek: Geliştirme ortamı kurulu bilgisayar
+1. Geliştirme ortamında `cd /home/workdir/src` ile çalışma alanının `src` klasörüne geçin.
+2. `ros2 pkg create` komutuyla `deneyap_ugv` paketini oluşturun.
+3. Oluşan package.xml ve setup.py dosyalarını açın; `description` satırlarına paketinizin kısa bir açıklamasını yazın.
+4. `cd /home/workdir` ile çalışma alanının ana klasörüne dönün ve paketi colcon ile derleyin.
+5. `source install/setup.bash` komutunu çalıştırın; `ros2 pkg list | grep deneyap` ile paketinizin listede göründüğünü kontrol edin.
+6. `ros2 run deneyap_ugv durum_yayinci` ile örnek düğümü çalıştırın.
+Çıktı: Derlenmiş `deneyap_ugv` paketi ve çalışan örnek düğüm.
+Kabul:
+- [ ] `colcon build` hatasız bitiyor.
+- [ ] Paket `ros2 pkg list` çıktısında görünüyor.
+- [ ] Örnek düğüm ekrana "Hi from deneyap_ugv." yazıyor.
+:::
+
+@fig sekiller/h1/orijinal/sekil_1_16.png | Şekil 1.16 — Paketin derlenmesi ve örnek düğümün çalıştırılması | 5.0
+
+::: hata
+Paketi `src` yerine çalışma alanının ana klasöründe oluşturmak ya da `colcon build` komutunu `src` klasörünün içinde çalıştırmak sık yapılan hatalardır. Paket her zaman `src` içinde oluşturulur, colcon ise her zaman çalışma alanının ana klasöründe (`/home/workdir`) çalıştırılır. Aksi halde `build`, `install` ve `log` klasörleri yanlış yerde oluşur ve paket bulunamaz.
+:::
+
+### 2.3. Üret: Zamanlayıcıyla (Timer) Mesaj Yayınlayan Düğüm
+
+Şimdi örnek düğümün içini, Tasarla adımında planladığınız durum yayıncısıyla değiştireceksiniz. Düğümün dosyası `src/deneyap_ugv/deneyap_ugv/durum_yayinci.py` dosyasıdır. Düğümü parça parça inceleyelim; parçaları sırasıyla dosyaya yazdığınızda düğümün ilk hâli tamamlanır.
+
+Dosyanın başında düğümün kullanacağı kütüphaneler içe aktarılır.
+
+::: kod
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+:::
+
+`rclpy`, ROS 2'nin Python kütüphanesidir. `Node` sınıfı bütün düğümlerin temelidir. `String` ise `std_msgs` paketindeki metin mesajı tipidir ve içinde `data` adlı tek bir alan bulunur.
+
+Düğüm bir sınıf (class) olarak yazılır. Sınıfı, düğümün kalıbı gibi düşünebilirsiniz. `__init__` fonksiyonu düğüm oluşturulurken bir kez çalışır ve düğümü hazırlar.
+
+::: kod
+class DurumYayinci(Node):
+ 
+    def __init__(self):
+        super().__init__('durum_yayinci')
+        self.yayinci = self.create_publisher(String, '/deneyap/durum', 10)
+        self.zamanlayici = self.create_timer(1.0, self.zamanlayici_calisti)
+        self.sayac = 0
+        self.get_logger().info('Durum yayinci basladi.')
+:::
+
+`DurumYayinci(Node)` yazımı, sınıfın `Node` sınıfından türediğini, yani bir ROS 2 düğümü olduğunu gösterir. `super().__init__('durum_yayinci')` satırı düğüme adını verir. `create_publisher` bir yayıncı oluşturur: Mesaj tipi `String`, topic `/deneyap/durum`'dur. Sondaki 10, ağ yavaşladığında bekletilebilecek en fazla mesaj sayısıdır (kuyruk boyutu, queue size). `create_timer` bir **zamanlayıcı** (timer) oluşturur ve her 1,0 saniyede bir `zamanlayici_calisti` fonksiyonunu çağırır. `sayac` değişkeni mesajları numaralandırmak için kullanılır.
+
+Zamanlayıcının her çağrısında çalışan fonksiyon mesajı hazırlar ve yayınlar.
+
+::: kod
+    def zamanlayici_calisti(self):
+        self.sayac += 1
+        mesaj = String()
+        mesaj.data = f'Merhaba robot! Mesaj no: {self.sayac}'
+        self.yayinci.publish(mesaj)
+        self.get_logger().info(f'Yayinlandi: {mesaj.data}')
+:::
+
+`String()` boş bir mesaj oluşturur; metin `data` alanına yazılır. `publish` mesajı yayınlar. `get_logger().info` ise terminale saat bilgisi ve düğüm adıyla birlikte bir bilgi satırı yazar; Python'daki `print` komutunun ROS 2'deki karşılığıdır.
+
+Son olarak düğümü başlatan `main` fonksiyonu yazılır.
+
+::: kod
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = DurumYayinci()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+ 
+ 
+if __name__ == '__main__':
+    main()
+:::
+
+`rclpy.init` ROS 2'yi başlatır ve düğüm oluşturulur. `rclpy.spin` düğümü çalışır tutar: Zamanlayıcıları ve gelen mesajları bekler, zamanı geldiğinde ilgili fonksiyonu çağırır. Ctrl+C tuşlarına basıldığında `spin` sona erer; `try` bloğu ekrana hata mesajı yazılmadan düğümün düzgünce kapanmasını sağlar. Bu `main` yapısı robotun kendi düğümlerinde de aynıdır ve yazacağınız bütün düğümlerde tekrar kullanılacaktır.
+
+::: yonerge Üret — Yönerge 6: Durum yayıncısını yaz ve mesajlarını dinle | 15 dk
+1. `durum_yayinci.py` dosyasının içeriğini silin ve bu bölümdeki parçaları sırasıyla yazın.
+2. Dosyayı kaydedip `ros2 run deneyap_ugv durum_yayinci` ile düğümü çalıştırın; her saniye yeni bir satır yazıldığını gözleyin.
+3. Yeni bir terminalde `ros2 topic echo /deneyap/durum` ile mesajları dinleyin.
+4. `ros2 topic hz /deneyap/durum` ile yayın sıklığının saniyede 1 olduğunu doğrulayın.
+5. `ros2 node info /durum_yayinci` ile düğümün yayın yaptığı topic'leri inceleyin.
+6. Zamanlayıcının süresini 0,5 saniye yapıp düğümü yeniden başlatın ve sıklığı yeniden ölçün.
+Çıktı: `/deneyap/durum` topic'ine düzenli aralıklarla mesaj yayınlayan düğüm.
+Kabul:
+- [ ] Düğüm hatasız çalışıyor ve her saniye bir satır yazıyor.
+- [ ] `ros2 topic echo` mesajları gösteriyor.
+- [ ] `ros2 topic hz` yaklaşık 1 Hz ölçüyor.
+:::
+
+@fig sekiller/h1/orijinal/sekil_1_17.png | Şekil 1.17 — /deneyap/durum topic'inin ros2 topic echo ile dinlenmesi | 3.6
+
+::: hata
+Çalışan bir düğüm, dosyayı kaydetmenizden etkilenmez. Kodda yaptığınız değişikliğin etkisini görmek için düğümü Ctrl+C ile durdurup `ros2 run` komutunu yeniden çalıştırmalısınız.
+:::
+
+### 2.4. Üret: Robotun Topic'ini Dinleyen Abone Düğüm
+
+İkinci düğüm robotun `/line/state` topic'ini dinleyecek. Simülasyonda bu mesajları `line_sensor_sim`, gerçek robotta `line_sensor_node` yayınlar; sizin düğümünüz ikisinde de aynı şekilde çalışır. Düğümü paketin iç klasöründe `cizgi_izleyici.py` adıyla yeni bir dosya olarak oluşturun. Dosya, kütüphanelerin içe aktarılmasıyla başlar.
+
+::: kod
+import rclpy
+from rclpy.node import Node
+from ugv_interfaces.msg import LineState
+:::
+
+`LineState`, robotun kendi mesaj tipidir ve `ugv_interfaces` paketinden alınır. Paketi oluştururken `ugv_interfaces`'i bağımlılık olarak eklemenizin nedeni budur.
+
+::: kod
+class CizgiIzleyici(Node):
+ 
+    def __init__(self):
+        super().__init__('cizgi_izleyici')
+        self.abone = self.create_subscription(
+            LineState, '/line/state', self.mesaj_geldi, 10)
+        self.onceki_gorunum = ''
+        self.get_logger().info('/line/state dinleniyor...')
+:::
+
+`create_subscription` bir abone oluşturur. İlk iki değer mesaj tipi ve topic adıdır. Üçüncü değer olan `mesaj_geldi`, her mesaj geldiğinde ROS 2'nin kendiliğinden çağıracağı fonksiyondur; bu tür fonksiyonlara **geri çağırma fonksiyonu** (callback) denir. Yayıncıda fonksiyonu zamanlayıcı çağırıyordu; abonede ise fonksiyonu gelen mesaj çağırır. `onceki_gorunum` değişkeni ekrana en son yazılan görünümü saklar.
+
+::: kod
+    def mesaj_geldi(self, mesaj):
+        gorunum = ''
+        for sensor in mesaj.sensors:
+            if sensor:
+                gorunum += '#'
+            else:
+                gorunum += '.'
+        if gorunum != self.onceki_gorunum:
+            self.get_logger().info(
+                f'Sensorler: [{gorunum}]  cizgi var mi: {mesaj.detected}')
+            self.onceki_gorunum = gorunum
+:::
+
+Fonksiyonun `mesaj` değeri gelen LineState mesajıdır ve alanlarına nokta ile ulaşılır: `mesaj.sensors` soldan sağa 8 sensörün doğru/yanlış değerlerini içeren bir listedir, `mesaj.detected` ise çizginin görülüp görülmediğini söyler. Döngü, çizgiyi gören sensörleri `#`, görmeyenleri `.` karakterine çevirir. Çizgi sensörü saniyede yaklaşık 50 mesaj yayınladığı için her mesajı yazmak ekranı doldurur; bu yüzden görünüm yalnızca değiştiğinde yazılır.
+
+Dosyanın sonuna, durum yayıncısındakiyle aynı `main` fonksiyonu eklenir; tek fark `dugum = CizgiIzleyici()` satırıdır. Yeni düğümün `ros2 run` ile çalıştırılabilmesi için setup.py'deki `entry_points` bölümüne bir satır eklenir:
+
+::: kod
+        'console_scripts': [
+            'durum_yayinci = deneyap_ugv.durum_yayinci:main',
+            'cizgi_izleyici = deneyap_ugv.cizgi_izleyici:main',
+        ],
+:::
+
+::: yonerge Üret — Yönerge 7: Çizgi sensörünü dinleyen düğümü yaz | 10 dk
+1. `cizgi_izleyici.py` dosyasını oluşturup bu bölümdeki parçaları ve `main` fonksiyonunu yazın.
+2. setup.py'ye yeni düğümün satırını ekleyin ve paketi yeniden derleyin.
+3. Simülasyon çalışırken `ros2 run deneyap_ugv cizgi_izleyici` ile düğümü çalıştırın.
+4. Başka bir terminalden robotun modunu `line` yapın; robot çizgiyi izlerken sensör görünümünün nasıl değiştiğini gözleyin.
+5. Modu `idle` yapın; robot dururken görünümün değişmediğini doğrulayın.
+Çıktı: Çizgi sensörünün okumasını ekrana yazan abone düğüm.
+Kabul:
+- [ ] Düğüm `/line/state` mesajlarını alıyor.
+- [ ] Robot hareket ettikçe sensör görünümü değişiyor.
+- [ ] Aynı görünüm art arda yazılmıyor.
+:::
+
+@fig sekiller/h1/orijinal/sekil_1_18.png | Şekil 1.18 — Robot çizgiyi izlerken cizgi_izleyici düğümünün çıktısı | 6.0
+
+::: hata
+setup.py'ye yeni bir düğüm eklendikten sonra paket yeniden derlenmezse `ros2 run` komutu "No executable found" hatası verir. Python dosyasındaki değişiklikler için yeniden derleme gerekmez; ancak yeni bir düğümün tanıtılması için gerekir.
+:::
+
+### 2.5. Üret: Düğüme Parametre Ekleme
+
+Durum yayıncısının yayınladığı metin şu an kodun içine yazılı. Sınıftaki her grup aynı düğümü kendi grup adıyla çalıştırmak isterse herkesin kodu değiştirmesi gerekir. Bunun yerine grup adını bir parametre yapalım; ayrıca mesajların kaç saniyede bir yayınlanacağını da `periyot` parametresiyle ayarlanabilir hale getirelim. `__init__` fonksiyonunun başı şöyle değişir:
+
+::: kod
+        self.declare_parameter('grup_adi', 'Deneyap')
+        self.declare_parameter('periyot', 1.0)
+        periyot = self.get_parameter('periyot').value
+ 
+        self.yayinci = self.create_publisher(String, '/deneyap/durum', 10)
+        self.zamanlayici = self.create_timer(periyot, self.zamanlayici_calisti)
+:::
+
+`declare_parameter` bir parametreyi tanımlar ve varsayılan değerini verir: `grup_adi` için metin 'Deneyap', `periyot` için ondalıklı sayı 1.0. `get_parameter(...).value` parametrenin o anki değerini okur. Zamanlayıcı artık sabit 1.0 yerine `periyot` değişkenini kullanır. Mesajı hazırlayan fonksiyonda da grup adı her mesajda yeniden okunur:
+
+::: kod
+        grup_adi = self.get_parameter('grup_adi').value
+        mesaj = String()
+        mesaj.data = f'Grup {grup_adi} cevrimici. Mesaj no: {self.sayac}'
+:::
+
+Parametreler, düğüm başlatılırken `--ros-args -p ad:=değer` biçiminde verilebilir ve düğüm çalışırken `ros2 param set` ile değiştirilebilir:
+
+::: kod
+ros2 run deneyap_ugv durum_yayinci --ros-args -p grup_adi:=Kartallar
+ros2 param set /durum_yayinci grup_adi Simsekler
+:::
+
+::: yonerge Üret — Yönerge 8: Durum yayıncısına parametre ekle | 10 dk
+1. `durum_yayinci.py` dosyasını bu bölümdeki değişikliklerle güncelleyin.
+2. Düğümü kendi grup adınızla başlatın.
+3. Yeni bir terminalde `ros2 param list /durum_yayinci` ve `ros2 param get /durum_yayinci grup_adi` ile parametreleri okuyun.
+4. Düğüm çalışırken `ros2 param set` ile `grup_adi` değerini değiştirin; mesajların hemen değiştiğini gözleyin.
+5. Aynı şekilde `periyot` değerini 0.2 yapın ve `ros2 topic hz` ile sıklığı ölçün. Sıklığın neden değişmediğini kodu inceleyerek açıklayın.
+6. Düğümü `--ros-args -p periyot:=0.5` ile yeniden başlatıp sıklığı yeniden ölçün.
+Çıktı: Grup adı ve yayın periyodu parametreyle ayarlanabilen durum yayıncısı.
+Kabul:
+- [ ] Düğüm `--ros-args` ile verilen grup adını kullanıyor.
+- [ ] `grup_adi` düğüm çalışırken değiştirilebiliyor.
+- [ ] `periyot` değişikliğinin neden yalnızca yeniden başlatınca etkili olduğu açıklanabiliyor.
+:::
+
+@fig sekiller/h1/orijinal/sekil_1_19.png | Şekil 1.19 — grup_adi parametresinin düğüm çalışırken değiştirilmesi (çıktı kısaltılmıştır) | 6.2
+
+Çıktıda ilk mesajlarda Kartallar yazarken `ros2 param set` komutundan sonra Simsekler yazdığı görülmektedir. `periyot` ise yalnızca `__init__` içinde, düğüm başlarken bir kez okunduğu için çalışırken yapılan değişiklik zamanlayıcıyı etkilemez. Bu, 1.6'da `line_follower_node` için anlatılan durumun aynısıdır.
+
+::: hata
+Parametrenin tipine dikkat edilmelidir. `periyot` ondalıklı sayı (1.0) olarak tanımlandığı için `periyot:=2` yazılırsa ROS 2 bu değeri tam sayı olarak okur ve düğüm "expecting type DOUBLE" hatasıyla kapanır. Doğrusu `periyot:=2.0` yazmaktır.
+:::
+
+### 2.6. Üret: Paketi Gerçek Robotun Ağında Çalıştırma
+
+Simülasyonda çalışan düğümleriniz hiçbir değişiklik yapılmadan gerçek robotla da çalışır; tek yapmanız gereken bilgisayarınızı robotunuzun ağına ve ROS_DOMAIN_ID numarasına bağlamaktır. Bu adımda robot hareket etmeyecek: Robot `idle` modundayken çizgi sensörünün okumasını kendi düğümünüzle izleyeceksiniz.
+
+::: yonerge Üret — Yönerge 9: Paketini gerçek robotla dene | 10 dk
+Düzenek: Yazılımı çalışan UGV robotu (`idle` modunda), siyah bant yapıştırılmış beyaz karton, robotla aynı ağa bağlı iki bilgisayar
+1. Simülasyonu kapatın ve bilgisayarınızın robotla aynı kablosuz ağa bağlı olduğunu kontrol edin.
+2. Yeni bir terminalde ortama girin ve `export ROS_DOMAIN_ID=<robot numarası>` ile robotunuzun numarasını ayarlayın.
+3. `ros2 topic echo /ugv/mode --once` ile robota bağlandığınızı ve robotun `idle` modunda olduğunu doğrulayın.
+4. `ros2 run deneyap_ugv cizgi_izleyici` ile düğümünüzü çalıştırın.
+5. Robotu yerinde bırakın; siyah bant yapıştırılmış kartonu çizgi sensörünün altında yavaşça sağa sola kaydırın ve sensör görünümünün değiştiğini gözleyin.
+6. Bir grup arkadaşınızın bilgisayarında aynı numarayla `durum_yayinci` düğümünü çalıştırın; kendi bilgisayarınızda `ros2 topic echo /deneyap/durum` ile mesajları dinleyin.
+Çıktı: Gerçek robotun çizgi sensörünü ağ üzerinden izleyen düğüm.
+Kabul:
+- [ ] `/ugv/mode` mesajı robottan okunabiliyor.
+- [ ] Sensör görünümü bandın konumuyla uyumlu biçimde değişiyor.
+- [ ] İki bilgisayar arasında `/deneyap/durum` mesajları iletiliyor.
+:::
+
+::: guvenlik
+Bu adımda robot `idle` modunda kalmalıdır. Kartonu kaydırırken hiçbir grup üyesi robotun numarasıyla hız komutu ya da mod değiştirme servisi göndermez. Elinizi tekerleklerden uzak tutun.
+:::
+
+::: not
+Çizgi sensörünün siyah ve beyaz yüzeyi doğru ayırt edebilmesi için eğitmenin sensörü ders öncesinde web arayüzündeki kalibrasyon bölümünden kalibre etmesi gerekir.
+:::
+
+## TAMAMLANMIŞ UYGULAMA PYTHON KODLARI
+
+Bu bölümde, hafta boyunca `deneyap_ugv` paketine yazılan dosyaların tam içeriği verilmiştir. Her dosya kendi kutusunda ve dosya adıyla birlikte sunulmaktadır. `durum_yayinci.py` dosyasının 2.5'teki parametreli son hâli verilmiştir. setup.py dosyasındaki `maintainer` ve `description` satırları örnek olarak doldurulmuştur.
+
+@kodbaslik durum_yayinci.py dosyası
+::: kod
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+ 
+ 
+class DurumYayinci(Node):
+    """Belirli araliklarla /deneyap/durum topic'ine bir metin mesaji yayinlar."""
+ 
+    def __init__(self):
+        super().__init__('durum_yayinci')
+        # Parametreler ve varsayilan degerleri
+        self.declare_parameter('grup_adi', 'Deneyap')
+        self.declare_parameter('periyot', 1.0)
+        # periyot yalnizca burada, dugum baslarken bir kez okunur
+        periyot = self.get_parameter('periyot').value
+ 
+        self.yayinci = self.create_publisher(String, '/deneyap/durum', 10)
+        self.zamanlayici = self.create_timer(periyot, self.zamanlayici_calisti)
+        self.sayac = 0
+        self.get_logger().info(f'Durum yayinci basladi. Periyot: {periyot} s')
+ 
+    def zamanlayici_calisti(self):
+        self.sayac += 1
+        # grup_adi her mesajda yeniden okunur, bu yuzden degisiklik hemen gorunur
+        grup_adi = self.get_parameter('grup_adi').value
+        mesaj = String()
+        mesaj.data = f'Grup {grup_adi} cevrimici. Mesaj no: {self.sayac}'
+        self.yayinci.publish(mesaj)
+        self.get_logger().info(f'Yayinlandi: {mesaj.data}')
+ 
+ 
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = DurumYayinci()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+ 
+ 
+if __name__ == '__main__':
+    main()
+:::
+
+@kodbaslik cizgi_izleyici.py dosyası
+::: kod
+import rclpy
+from rclpy.node import Node
+from ugv_interfaces.msg import LineState
+ 
+ 
+class CizgiIzleyici(Node):
+    """Robotun /line/state topic'ini dinler, sensor dizisini ekrana yazar."""
+ 
+    def __init__(self):
+        super().__init__('cizgi_izleyici')
+        self.abone = self.create_subscription(
+            LineState, '/line/state', self.mesaj_geldi, 10)
+        self.onceki_gorunum = ''
+        self.get_logger().info('/line/state dinleniyor...')
+ 
+    def mesaj_geldi(self, mesaj):
+        # Her sensoru bir karaktere cevir: cizgiyi goren '#', gormeyen '.'
+        gorunum = ''
+        for sensor in mesaj.sensors:
+            if sensor:
+                gorunum += '#'
+            else:
+                gorunum += '.'
+        # Ayni goruntuyu tekrar tekrar yazmamak icin yalnizca degisince yaz
+        if gorunum != self.onceki_gorunum:
+            self.get_logger().info(
+                f'Sensorler: [{gorunum}]  cizgi var mi: {mesaj.detected}')
+            self.onceki_gorunum = gorunum
+ 
+ 
+def main(args=None):
+    rclpy.init(args=args)
+    dugum = CizgiIzleyici()
+    try:
+        rclpy.spin(dugum)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        dugum.destroy_node()
+        rclpy.try_shutdown()
+ 
+ 
+if __name__ == '__main__':
+    main()
+:::
+
+@kodbaslik setup.py dosyası
+::: kod
+from setuptools import find_packages, setup
+ 
+package_name = 'deneyap_ugv'
+ 
+setup(
+    name=package_name,
+    version='0.0.0',
+    packages=find_packages(exclude=['test']),
+    data_files=[
+        ('share/ament_index/resource_index/packages',
+            ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+    ],
+    install_requires=['setuptools'],
+    zip_safe=True,
+    maintainer='Grup Kartallar',
+    maintainer_email='kartallar@ornek.com',
+    description='Deneyap UGV grup paketi',
+    license='Apache-2.0',
+    extras_require={
+        'test': [
+            'pytest',
+        ],
+    },
+    entry_points={
+        'console_scripts': [
+            'durum_yayinci = deneyap_ugv.durum_yayinci:main',
+            'cizgi_izleyici = deneyap_ugv.cizgi_izleyici:main',
+        ],
+    },
+)
+:::
+
+## 3. DEĞERLENDİR
+
+@sure Önerilen süre: 20 dk.
+
+::: degerlendir Değerlendir — Süreç değerlendirme soruları
+Bu adımda amaç not vermek değil, öğrendiklerinizi ve deneyimlediklerinizi düşünüp değerlendirmenizdir. Aşağıdaki soruların size uygun olanlarını yanıtlayın.
+> Bu haftaki uygulamaları kendi cümlelerinizle anlatınız.
+> Düğüm, topic ve mesaj kavramlarını UGV robotundan birer örnekle açıklayınız.
+> Robotun sürüş modunu değiştirmek için neden topic değil de servis kullanılmaktadır?
+> `ros2 topic pub` komutunu `--once` ile gönderdiğinizde robot neden kısa bir mesafe gidip durdu?
+> Robotu sürmek için neden `/cmd_vel` değil de `/cmd_vel/teleop` topic'ine yayın yapılır?
+> `periyot` parametresini düğüm çalışırken değiştirdiğinizde neden bir şey değişmedi? Bu sorunu nasıl çözerdiniz?
+> Gerçek robota bağlanırken ROS_DOMAIN_ID neden önemlidir?
+> Paket oluşturma ve derleme sırasında ne tür sorunlar yaşadınız ve bunları nasıl çözdünüz?
+> Grup arkadaşınızla anlaşamadığınız noktalar oldu mu? Olduysa bunların üstesinden gelmek için neler yaptınız?
+Notlarınız:
+:::
+
+### Öz Değerlendirme Kontrol Listesi
+
+@check ROS 2'nin robot yazılımında ne işe yaradığını bir cümleyle açıklayabiliyorum.
+@check Düğüm, topic, mesaj, yayıncı ve abone kavramlarını ayırt edebiliyorum.
+@check Twist mesajında linear.x ve angular.z alanlarının birimini ve pozitif yönünü biliyorum.
+@check Topic, servis ve aksiyonun hangi durumlarda kullanıldığını söyleyebiliyorum.
+@check Bir düğümün parametresini komut satırından okuyup değiştirebiliyorum.
+@check Paket, çalışma alanı ve colcon kavramlarını açıklayabiliyorum.
+@check Simülasyonu launch argümanlarıyla başlatabiliyorum.
+@check Robotun sürüş modunu servisle değiştirip robotu komut satırından güvenle sürebiliyorum.
+@check RViz2'de lidar taramasını ve odometriyi görüntüleyebiliyorum.
+@check Kendi paketimde yayıncı, abone ve parametre içeren Python düğümleri yazabiliyorum.
+@check Bilgisayarımı ROS_DOMAIN_ID ile gerçek robota bağlayabiliyorum.
+## 4. İLAVE ETKİNLİK
+
+Haftalık işini erken bitiren gruplar aşağıdaki etkinlikleri yapabilir.
+
+::: ilave İlave Etkinlik 1 | ●○○
+`cizgi_izleyici` düğümünün yazdığı satıra, çizginin robotun ortasına göre konumunu gösteren `mesaj.position` değerini de ekleyin. Robot çizgiyi izlerken bu değerin işaretinin neden değiştiğini düşünün.
+İpucu: Alanın birimi ve yönü `ros2 interface show ugv_interfaces/msg/LineState` çıktısında yazar.
+:::
+
+::: ilave İlave Etkinlik 2 | ●●○
+Paketinize robotun ileri hızını saniyede bir yazan `hiz_izleyici` adlı yeni bir abone düğüm ekleyin. Düğüm `/wheel/odom` topic'ini dinlemeli ve mesajın `twist.twist.linear.x` alanını yazmalıdır.
+İpucu: Mesaj tipi `nav_msgs/msg/Odometry`'dir; `nav_msgs` paketini package.xml'e bağımlılık olarak, yeni düğümü de setup.py'ye eklemeyi unutmayın. Mesajlar saniyede yaklaşık 50 kez gelir; son mesajı bir değişkende saklayıp bir zamanlayıcıyla saniyede bir yazdırabilirsiniz.
+:::
+
+::: ilave İlave Etkinlik 3 | ●●●
+`durum_yayinci` düğümünü, `periyot` parametresi düğüm çalışırken değiştirildiğinde de etkili olacak biçimde geliştirin.
+İpucu: Zamanlayıcı fonksiyonunda `periyot` değerini her seferinde okuyun. Zamanlayıcının periyodu, `self.zamanlayici.timer_period_ns` özelliğine nanosaniye cinsinden yeni bir değer atanarak değiştirilebilir (1 saniye = 1 000 000 000 nanosaniye).
+:::
+
+::: kopru Ana Projeye Köprü — 1 saatlik proje çalışması
+Dönem projesinde robotunuz, haritasını çıkardığı bir ortamda kendisine verilen hedefe kendi kendine gidecek. Bu haftadan sonraki bir saatlik proje çalışmanızda projenin yazılım temelini hazırlayın.
+- Robotunuzun ROS_DOMAIN_ID numarasını, IP adresini ve paketinizin adını proje defterine yazın.
+- `rqt_graph` ile robotun düğüm grafiğini çıkarın; haritalama, konum bulma ve navigasyon aşamalarında hangi düğümlerin çalışacağını tahmin edip grafiğe not edin.
+- `deneyap_ugv` paketinizi kaybetmemek için `src/deneyap_ugv` klasörünün bir kopyasını her ders sonunda yedekleyin ve grup içinde görev dağılımı yapın.
+:::
+
+## Kaynakça
+
+- Macenski, S., Foote, T., Gerkey, B., Lalancette, C., & Woodall, W. (2022). Robot Operating System 2: Design, architecture, and uses in the wild. *Science Robotics*, 7(66), eabm6074.
+- Open Robotics. *ROS 2 Jazzy Jalisco Dokümantasyonu*. https://docs.ros.org/en/jazzy/ (Erişim: 22.11.2026)
+- Foote, T., & Purvis, M. (2010). *REP 103: Standard Units of Measure and Coordinate Conventions*. https://www.ros.org/reps/rep-0103.html (Erişim: 22.11.2026)
+- Open Robotics. *Gazebo Harmonic Dokümantasyonu*. https://gazebosim.org/docs/harmonic (Erişim: 22.11.2026)
+- T3 Vakfı. *T3 Gemstone UGV ROS — Genel Bakış, Mimari, Simülasyon, Kullanım ve Güvenlik Kılavuzları*. https://docs.t3gemstone.org/tr/projects/ugv-ros/overview (Erişim: 22.11.2026)
+- T3 Vakfı. *ugv-ros yazılım deposu*. https://github.com/t3gemstone/ugv-ros (Erişim: 22.11.2026)
